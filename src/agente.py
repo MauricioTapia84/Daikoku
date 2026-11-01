@@ -884,5 +884,27 @@ class DaikokuAgent:
         self._append_history(session_id, "assistant", answer)
         return answer
 
+    def demo_question(self, question: str, session_id: str = "demo_espanol") -> str:
+        """Render a presentation-friendly console output using only the user's question."""
+        if not isinstance(question, str) or not question.strip():
+            raise ValueError("La pregunta no puede estar vacía.")
+
+        question = " ".join(question.strip().split())
+        lines = [
+            "",
+            "========================================",
+            "SECCIÓN 1 - CONSULTA DEL USUARIO",
+            f"Pregunta: {question}",
+            "========================================",
+            "SECCIÓN 2 - RECUPERACIÓN DE CONTEXTO",
+            "Buscando evidencia relevante en documentos indexados...",
+            "========================================",
+            "SECCIÓN 3 - RESPUESTA GENERADA",
+        ]
+        answer = self.answer(question, session_id=session_id)
+        output = "\n".join(lines + [answer, "========================================"])
+        print(output)
+        return output
+
     def answer(self, question: str, context: Sequence[str] | None = None, top_k: int = 3, session_id: str = "default") -> str:
         return self.graph_answer(question, context=context, top_k=top_k, session_id=session_id)

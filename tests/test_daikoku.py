@@ -2,8 +2,10 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from src.agente import AgentState, DaikokuAgent
+from src.generacion import generate_answer
 from src.ingesta import extract_text, load_documents
 from src.retrieval import VectorStore
 
@@ -65,6 +67,18 @@ class TestDaikoku(unittest.TestCase):
         )
         self.assertIn("neural", answer.lower())
 
+    def test_spanish_demo_question_uses_local_evidence(self):
+        store = VectorStore()
+        store.add_documents([
+            "Las redes neuronales son modelos computacionales inspirados en el cerebro humano. "
+            "Aprenden patrones a partir de datos ajustando pesos entre conexiones.",
+            "El aprendizaje automático usa ejemplos para detectar patrones y hacer predicciones."
+        ])
+
+        results = store.search("¿Qué son las redes neuronales?", top_k=1, min_score=0.05)
+        self.assertTrue(results)
+        self.assertIn("redes", results[0]["text"].lower())
+
     def test_domain_specialization_and_evidence_style(self):
         agent = DaikokuAgent(domain="documentos_academicos_universitarios")
         answer = agent.answer(
@@ -79,6 +93,38 @@ class TestDaikoku(unittest.TestCase):
         self.assertIn("evidencia", lowered)
         self.assertIn("documentos", lowered)
         self.assertIn("acad", lowered)
+
+    def test_demo_answer_is_short_and_natural(self):
+        answer = generate_answer(
+            "¿Qué son las redes neuronales?",
+            [
+                "Las redes neuronales son modelos computacionales inspirados en el cerebro humano. "
+                "Aprenden patrones a partir de datos ajustando pesos entre conexiones."
+            ],
+            domain="documentos_academicos_universitarios",
+        )
+        self.assertLess(len(answer), 300)
+        self.assertIn("Según", answer)
+        self.assertIn("evidencia", answer.lower())
+
+    def test_generate_answer_uses_gemini_when_api_key_is_present(self):
+        with mock.patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key"}, clear=False):
+            with mock.patch("src.generacion.genai") as fake_genai:
+                fake_client = mock.Mock()
+                fake_response = mock.Mock()
+                fake_response.text = "Respuesta generada por Gemini."
+                fake_client.models.generate_content.return_value = fake_response
+                fake_genai.Client.return_value = fake_client
+
+                result = generate_answer(
+                    "¿Qué son las redes neuronales?",
+                    ["Contexto de prueba sobre redes neuronales."],
+                    domain="documentos_academicos_universitarios",
+                )
+
+                self.assertEqual(result, "Respuesta generada por Gemini.")
+                fake_genai.Client.assert_called_once_with(api_key="test-key")
+                fake_client.models.generate_content.assert_called_once()
 
     def test_langgraph_answer(self):
         agent = DaikokuAgent()

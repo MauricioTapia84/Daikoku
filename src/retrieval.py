@@ -1,7 +1,11 @@
+import logging
 import re
 import time
 from datetime import datetime, timezone
 from typing import Iterable, Sequence
+
+logging.getLogger("faiss").setLevel(logging.WARNING)
+logging.getLogger("faiss.loader").setLevel(logging.WARNING)
 
 try:
     import faiss  # type: ignore
@@ -140,8 +144,9 @@ class VectorStore:
                     "metadata": dict(document.get("metadata", {}) or {}),
                     "score": float(score),
                 })
-            if results:
-                return [item for item in results if item["score"] >= min_score][:top_k]
+            faiss_results = [item for item in results if item["score"] >= min_score]
+            if faiss_results:
+                return faiss_results[:top_k]
 
         scored: list[dict] = []
         for index, document in enumerate(self.documents):
