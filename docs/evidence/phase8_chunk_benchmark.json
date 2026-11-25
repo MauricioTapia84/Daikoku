@@ -1,0 +1,303 @@
+{
+  "summary": {
+    "generated_at_utc": "2026-11-24T19:40:06.626918+00:00",
+    "variants": [
+      {
+        "chunk_size": 180,
+        "overlap": 20,
+        "chunk_count": 11,
+        "mean_latency_ms": 0.19207,
+        "precision_at_3": 0.066667,
+        "recall_at_3": 0.2
+      },
+      {
+        "chunk_size": 300,
+        "overlap": 40,
+        "chunk_count": 8,
+        "mean_latency_ms": 0.20635,
+        "precision_at_3": 0.0,
+        "recall_at_3": 0.0
+      },
+      {
+        "chunk_size": 500,
+        "overlap": 80,
+        "chunk_count": 8,
+        "mean_latency_ms": 0.20727,
+        "precision_at_3": 0.0,
+        "recall_at_3": 0.0
+      }
+    ]
+  },
+  "runs": [
+    {
+      "chunk_size": 180,
+      "overlap": 20,
+      "query_id": "q1",
+      "chunk_count": 11,
+      "latency_ms": 0.2843,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 180,
+      "overlap": 20,
+      "query_id": "q2",
+      "chunk_count": 11,
+      "latency_ms": 0.2132,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 180,
+      "overlap": 20,
+      "query_id": "q3",
+      "chunk_count": 11,
+      "latency_ms": 0.2009,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 180,
+      "overlap": 20,
+      "query_id": "q4",
+      "chunk_count": 11,
+      "latency_ms": 0.1958,
+      "precision_at_3": 0.333333,
+      "recall_at_3": 1.0
+    },
+    {
+      "chunk_size": 180,
+      "overlap": 20,
+      "query_id": "q5",
+      "chunk_count": 11,
+      "latency_ms": 0.1922,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 180,
+      "overlap": 20,
+      "query_id": "q6",
+      "chunk_count": 11,
+      "latency_ms": 0.1682,
+      "precision_at_3": 0.333333,
+      "recall_at_3": 1.0
+    },
+    {
+      "chunk_size": 180,
+      "overlap": 20,
+      "query_id": "q7",
+      "chunk_count": 11,
+      "latency_ms": 0.1691,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 180,
+      "overlap": 20,
+      "query_id": "q8",
+      "chunk_count": 11,
+      "latency_ms": 0.1663,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 180,
+      "overlap": 20,
+      "query_id": "q9",
+      "chunk_count": 11,
+      "latency_ms": 0.1646,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 180,
+      "overlap": 20,
+      "query_id": "q10",
+      "chunk_count": 11,
+      "latency_ms": 0.1661,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 300,
+      "overlap": 40,
+      "query_id": "q1",
+      "chunk_count": 8,
+      "latency_ms": 0.2172,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 300,
+      "overlap": 40,
+      "query_id": "q2",
+      "chunk_count": 8,
+      "latency_ms": 0.2138,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 300,
+      "overlap": 40,
+      "query_id": "q3",
+      "chunk_count": 8,
+      "latency_ms": 0.2091,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 300,
+      "overlap": 40,
+      "query_id": "q4",
+      "chunk_count": 8,
+      "latency_ms": 0.2095,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 300,
+      "overlap": 40,
+      "query_id": "q5",
+      "chunk_count": 8,
+      "latency_ms": 0.1999,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 300,
+      "overlap": 40,
+      "query_id": "q6",
+      "chunk_count": 8,
+      "latency_ms": 0.2089,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 300,
+      "overlap": 40,
+      "query_id": "q7",
+      "chunk_count": 8,
+      "latency_ms": 0.2025,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 300,
+      "overlap": 40,
+      "query_id": "q8",
+      "chunk_count": 8,
+      "latency_ms": 0.2031,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 300,
+      "overlap": 40,
+      "query_id": "q9",
+      "chunk_count": 8,
+      "latency_ms": 0.1973,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 300,
+      "overlap": 40,
+      "query_id": "q10",
+      "chunk_count": 8,
+      "latency_ms": 0.2022,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 500,
+      "overlap": 80,
+      "query_id": "q1",
+      "chunk_count": 8,
+      "latency_ms": 0.2129,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 500,
+      "overlap": 80,
+      "query_id": "q2",
+      "chunk_count": 8,
+      "latency_ms": 0.2123,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 500,
+      "overlap": 80,
+      "query_id": "q3",
+      "chunk_count": 8,
+      "latency_ms": 0.2135,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 500,
+      "overlap": 80,
+      "query_id": "q4",
+      "chunk_count": 8,
+      "latency_ms": 0.2087,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 500,
+      "overlap": 80,
+      "query_id": "q5",
+      "chunk_count": 8,
+      "latency_ms": 0.2035,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 500,
+      "overlap": 80,
+      "query_id": "q6",
+      "chunk_count": 8,
+      "latency_ms": 0.2054,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 500,
+      "overlap": 80,
+      "query_id": "q7",
+      "chunk_count": 8,
+      "latency_ms": 0.206,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 500,
+      "overlap": 80,
+      "query_id": "q8",
+      "chunk_count": 8,
+      "latency_ms": 0.2024,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 500,
+      "overlap": 80,
+      "query_id": "q9",
+      "chunk_count": 8,
+      "latency_ms": 0.2001,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    },
+    {
+      "chunk_size": 500,
+      "overlap": 80,
+      "query_id": "q10",
+      "chunk_count": 8,
+      "latency_ms": 0.2079,
+      "precision_at_3": 0.0,
+      "recall_at_3": 0.0
+    }
+  ]
+}

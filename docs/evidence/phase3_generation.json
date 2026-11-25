@@ -1,0 +1,125 @@
+{
+  "summary": {
+    "generated_at_utc": "2026-11-24T16:43:07.888250+00:00",
+    "query_count": 10,
+    "coverage_mean": 0.683333,
+    "supported_ratio_mean": 0.293323,
+    "evasive_count": 0,
+    "citations_total": 9,
+    "classification_counts": {
+      "NOT_MENTIONED": 10
+    }
+  },
+  "queries": [
+    {
+      "id": "q1",
+      "category": "factual",
+      "query": "¿Qué son las redes neuronales?",
+      "classification": "NOT_MENTIONED",
+      "supported_ratio": 0.384615,
+      "coverage": 0.0,
+      "evasive": false,
+      "citations_count": 1,
+      "answer_length": 307
+    },
+    {
+      "id": "q2",
+      "category": "factual",
+      "query": "¿Cómo aprende el aprendizaje automático?",
+      "classification": "NOT_MENTIONED",
+      "supported_ratio": 0.346154,
+      "coverage": 1.0,
+      "evasive": false,
+      "citations_count": 1,
+      "answer_length": 318
+    },
+    {
+      "id": "q3",
+      "category": "factual",
+      "query": "¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?",
+      "classification": "NOT_MENTIONED",
+      "supported_ratio": 0.375,
+      "coverage": 1.0,
+      "evasive": false,
+      "citations_count": 2,
+      "answer_length": 392
+    },
+    {
+      "id": "q4",
+      "category": "architecture",
+      "query": "¿Qué hace RAG en el proyecto?",
+      "classification": "NOT_MENTIONED",
+      "supported_ratio": 0.37037,
+      "coverage": 0.333333,
+      "evasive": false,
+      "citations_count": 1,
+      "answer_length": 294
+    },
+    {
+      "id": "q5",
+      "category": "architecture",
+      "query": "¿Para qué sirven los embeddings?",
+      "classification": "NOT_MENTIONED",
+      "supported_ratio": 0.407407,
+      "coverage": 0.5,
+      "evasive": false,
+      "citations_count": 1,
+      "answer_length": 304
+    },
+    {
+      "id": "q6",
+      "category": "architecture",
+      "query": "¿Cómo separa LangGraph las responsabilidades del agente?",
+      "classification": "NOT_MENTIONED",
+      "supported_ratio": 0.3,
+      "coverage": 0.333333,
+      "evasive": false,
+      "citations_count": 1,
+      "answer_length": 327
+    },
+    {
+      "id": "q7",
+      "category": "memory",
+      "query": "¿Qué diferencia existe entre memoria corta y memoria persistente?",
+      "classification": "NOT_MENTIONED",
+      "supported_ratio": 0.37931,
+      "coverage": 0.666667,
+      "evasive": false,
+      "citations_count": 1,
+      "answer_length": 333
+    },
+    {
+      "id": "q8",
+      "category": "observability",
+      "query": "¿Qué permite medir la observabilidad de un agente?",
+      "classification": "NOT_MENTIONED",
+      "supported_ratio": 0.37037,
+      "coverage": 1.0,
+      "evasive": false,
+      "citations_count": 1,
+      "answer_length": 325
+    },
+    {
+      "id": "q9",
+      "category": "vague",
+      "query": "¿Cómo funciona esto?",
+      "classification": "NOT_MENTIONED",
+      "supported_ratio": 0.0,
+      "coverage": 1.0,
+      "evasive": false,
+      "citations_count": 0,
+      "answer_length": 149
+    },
+    {
+      "id": "q10",
+      "category": "no_evidence",
+      "query": "¿Cuál es el capital administrativo del año 1847 en Marte?",
+      "classification": "NOT_MENTIONED",
+      "supported_ratio": 0.0,
+      "coverage": 1.0,
+      "evasive": false,
+      "citations_count": 0,
+      "answer_length": 186
+    }
+  ]
+}

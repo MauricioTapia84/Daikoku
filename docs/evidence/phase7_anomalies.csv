@@ -1,0 +1,5 @@
+severity,category,anomaly,count,value_ms,node,affected_queries,recommendation
+critical,bottleneck,slowest_graph_node,,1161.843967,finalizer,,Optimizar o separar el nodo 'finalizer' y registrar su dependencia externa.
+high,retrieval,retrieval_miss,5,,,,"Implementar búsqueda híbrida, reranking y ampliación del corpus de prueba."
+high,retrieval,partial_context,45,,,,"Aumentar precisión del chunking, metadata y grader de evidencia suficiente."
+high,performance,high_end_to_end_p95,,1292.3121,,,Medir duración del proveedor externo y optimizar prompt/contexto o activar timeout/fallback rápido.

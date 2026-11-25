@@ -326,3 +326,113 @@ class VectorStore:
         for query in queries:
             evaluations.append(self.evaluate_query(query, top_k=top_k, min_score=min_score))
         return evaluations
+
+    def hybrid_search(self, query: str, top_k: int = 3, min_score: float = 0.0, lambda_diversity: float = 0.65) -> list[dict]:
+        semantic_results = self.search(query, top_k=max(top_k * 3, 6), min_score=min_score)
+        query_tokens = _normalize_tokens(query)
+
+        candidates = []
+        for result in semantic_results:
+            text = str(result.get("text", ""))
+            text_tokens = _normalize_tokens(text)
+            lexical_score = (
+                len(query_tokens & text_tokens) / max(len(query_tokens), 1)
+                if query_tokens and text_tokens
+                else 0.0
+            )
+            semantic_score = float(result.get("score", 0.0))
+            metadata = dict(result.get("metadata", {}) or {})
+            source = str(metadata.get("source", "") or "")
+            source_bonus = 0.08 if source and source != "unknown" else 0.0
+            combined_score = (0.55 * semantic_score) + (0.35 * lexical_score) + source_bonus
+
+            candidate = dict(result)
+            candidate["semantic_score"] = round(semantic_score, 6)
+            candidate["lexical_score"] = round(lexical_score, 6)
+            candidate["score"] = round(combined_score, 6)
+            candidates.append(candidate)
+
+        candidates.sort(key=lambda item: item["score"], reverse=True)
+        reranked = mmr_rank(query, candidates, top_k=top_k, lambda_diversity=lambda_diversity)
+        return [item for item in reranked if item["score"] >= min_score][:top_k]
+
+    def compress_fragments(self, fragments: Sequence[dict], max_chars: int = 1200) -> list[dict]:
+        """Extrae fragmentos relevantes sin perder metadata obligatoria y limita el contexto total."""
+        compact = []
+        remaining = max(1, int(max_chars))
+        for fragment in fragments:
+            if remaining <= 0:
+                break
+            text = " ".join(str(fragment.get("text", "") or "").split())
+            if not text:
+                continue
+            kept = text if len(text) <= remaining else text[:remaining].rsplit(" ", 1)[0] + "..."
+            item = dict(fragment)
+            item["text"] = kept
+            item["metadata"] = dict(fragment.get("metadata", {}) or {})
+            compact.append(item)
+            remaining -= len(kept)
+        return compact
+
+
+def _text_similarity(left: str, right: str) -> float:
+    left_tokens = _normalize_tokens(left)
+    right_tokens = _normalize_tokens(right)
+    if not left_tokens or not right_tokens:
+        return 0.0
+    return len(left_tokens & right_tokens) / max(len(left_tokens), 1)
+
+
+def mmr_rank(query: str, candidates: Sequence[dict], top_k: int = 3, lambda_diversity: float = 0.5) -> list[dict]:
+    if not candidates:
+        return []
+
+    remaining = [dict(candidate) for candidate in candidates]
+    selected: list[dict] = []
+
+    while remaining and len(selected) < max(1, top_k):
+        best_index = 0
+        best_score = -float("inf")
+        for index, candidate in enumerate(remaining):
+            relevance = float(candidate.get("score", 0.0))
+            max_similarity = max(
+                (_text_similarity(candidate.get("text", ""), chosen.get("text", "")) for chosen in selected),
+                default=0.0,
+            )
+            mmr_score = (lambda_diversity * relevance) - ((1.0 - lambda_diversity) * max_similarity)
+            if mmr_score > best_score:
+                best_score = mmr_score
+                best_index = index
+
+        selected.append(remaining.pop(best_index))
+    return selected
+
+
+def grade_retrieval(query: str, context_items: Sequence[str]) -> dict:
+    query_tokens = _normalize_tokens(query)
+    scores = []
+    for item in context_items:
+        item_tokens = _normalize_tokens(str(item))
+        if query_tokens and item_tokens:
+            scores.append(len(query_tokens & item_tokens) / max(len(query_tokens), 1))
+
+    score = max(scores, default=0.0)
+    return {
+        "score": round(float(score), 6),
+        "sufficient": bool(context_items) and score >= 0.15,
+        "result_count": len(context_items),
+    }
+
+
+def rewrite_query(question: str, history: Sequence[str] | None = None) -> str:
+    rewritten = " ".join(str(question).strip().split())
+    terms = []
+    for message in list(history or [])[-3:]:
+        terms.extend(_normalize_tokens(str(message)))
+
+    unique_terms = list(dict.fromkeys(terms))
+    current_terms = _normalize_tokens(rewritten)
+    missing = [term for term in unique_terms if term not in current_terms][:4]
+    if missing:
+        rewritten = f"{rewritten} contexto: {' '.join(missing)}"
+    return rewritten

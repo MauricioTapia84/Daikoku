@@ -869,21 +869,46 @@ Esto permite que el sistema conserve el contexto de la conversación dentro de l
 
 ---
 
-## Variables de entorno y configuración
+## Variables de entorno y proveedores LLM
 
-El proyecto admite una opción para activar embeddings semánticos más potentes si se desea utilizar una implementación basada en `sentence-transformers`:
+El proyecto admite tres modos de generación:
 
-```bash
-set DAIKOKU_USE_SEMANTIC_MODEL=true
+```dotenv
+DAIKOKU_LLM_PROVIDER=mistral
+MISTRAL_API_KEY=tu_clave_mistral
+GOOGLE_API_KEY=tu_clave_google
+DAIKOKU_USE_SEMANTIC_MODEL=true
 ```
 
-En PowerShell:
+Valores admitidos para `DAIKOKU_LLM_PROVIDER`:
+
+- `mistral`: intenta usar Mistral primero.
+- `gemini`: intenta usar Gemini primero.
+- `local`: no llama proveedores externos y usa evidencia local.
+
+Si el proveedor seleccionado falla, el sistema intenta Gemini cuando está disponible y después usa la generación local basada en evidencia.
+
+Comandos PowerShell:
 
 ```powershell
-$env:DAIKOKU_USE_SEMANTIC_MODEL = "true"
+$env:DAIKOKU_LLM_PROVIDER = "mistral"
+$env:MISTRAL_API_KEY = "tu_clave_mistral"
+
+$env:DAIKOKU_LLM_PROVIDER = "gemini"
+$env:GOOGLE_API_KEY = "tu_clave_google"
+
+$env:DAIKOKU_LLM_PROVIDER = "local"
 ```
 
-Esto activa el modelo semantic sentence-transformer cuando está disponible. Si no se configura, el sistema usa una estrategia de vectorización local basada en conceptos básicos para funcionar sin depender de modelos pesados.
+El estado actual verificado es:
+
+- la clave Mistral se carga desde `.env`;
+- Mistral SDK 3.0.0 es compatible;
+- una llamada real recibió `429 Rate limit exceeded`;
+- Gemini recibió `403 PERMISSION_DENIED` en el proyecto actual;
+- el fallback local mantiene el proyecto operativo.
+
+Las claves deben mantenerse fuera de Git. El archivo `.env` está excluido mediante `.gitignore`.
 
 ---
 
@@ -950,3 +975,23 @@ Esto convierte al proyecto en una base sólida para aplicaciones de IA orientada
 ## Licencia y uso
 
 Este proyecto se entrega como base académica y técnica para investigación, aprendizaje y desarrollo. Puede ser reutilizado y extendido conforme a la intención del proyecto y la normativa de uso del entorno en el que se despliegue.
+
+## Servidor MCP local
+
+Daikoku incluye un servidor MCP read-only basado en el SDK de Model Context Protocol:
+
+```powershell
+.\.venv\Scripts\python.exe mcp_server.py
+```
+
+Herramientas disponibles:
+
+- `buscar_documentos`
+- `obtener_historial_sesion`
+- `obtener_observabilidad`
+- `obtener_health`
+- `benchmark_retrieval`
+
+Estas herramientas no permiten eliminar, guardar ni ejecutar comandos mutantes. La orquestación continúa en LangGraph y MCP actúa como capa reutilizable de consulta.
+
+Docker Compose también define el servicio `daikoku-mcp`.

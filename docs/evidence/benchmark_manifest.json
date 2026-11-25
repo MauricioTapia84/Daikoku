@@ -1,0 +1,79 @@
+{
+  "generated_at_utc": "2026-11-24T23:53:58.584374+00:00",
+  "code": {
+    "commit": "e4fb79c887a1a1302260e5231497652ee0ddab19",
+    "branch": "main",
+    "dirty": true
+  },
+  "runtime": {
+    "python": "3.12.10",
+    "implementation": "CPython",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "dependencies": {
+    "requirements_file": "requirements.txt",
+    "declared_packages": [
+      "markitdown",
+      "pypdf",
+      "sentence-transformers",
+      "faiss-cpu",
+      "chromadb",
+      "gradio",
+      "mistralai",
+      "requests",
+      "langchain",
+      "langchain-openai",
+      "langchain-core",
+      "langgraph",
+      "google-genai",
+      "psutil",
+      "streamlit",
+      "mcp",
+      "fastapi",
+      "uvicorn[standard]"
+    ],
+    "faiss": "1.15.1"
+  },
+  "configuration": {
+    "llm_provider_variable": "DAIKOKU_LLM_PROVIDER",
+    "provider_selection": "gemini/mistral/local",
+    "secrets_included": false,
+    "session_ttl_days": "DAIKOKU_SESSION_TTL_DAYS"
+  },
+  "vector_backends": [
+    "faiss",
+    "chroma",
+    "in_memory"
+  ],
+  "evidence_sha256": {
+    "phase10_security.csv": "6fc84790a9e42eee89920758818141508ffcf2a298f12aad1c8b4f2bed8712e3",
+    "phase10_security.json": "91eb390ab2b5f016785f754e5e7935d54a31e096548201b87ff9202f961ebb3e",
+    "phase11_resilience.csv": "9693d4c61c180e871b14bf7717932803413ef10af1802750be0d5111061f456c",
+    "phase11_resilience.json": "c67b58a2bda2e6bc5a4f59b8bb605ffd59b915e46b2a7e93dc1f9127fe268bae",
+    "phase14_red_blue.csv": "ab0a742f8b7d14a91c1fe37e82709aab33a3c0346d7d4a51f53b79c03c3cfc04",
+    "phase14_red_blue.json": "8b703d3d99bc9e1edc1216730fe1407ba89e9fa2d610c28ebc8fac876dbdaab1",
+    "phase1_baseline.csv": "8721c109201486a69b97a3ac5eb64d2acd9ee79f4202142637c6fcfa12e847b9",
+    "phase1_baseline.json": "0ed703ae307d549d682b73cb9f88544c25be395074e5e6daf0eec29b4f71dd5e",
+    "phase2_metrics.csv": "711987d8fc6acdb7be7b0722c81310d1ca7fbf4851db12ec16acadf173eb17dc",
+    "phase2_metrics.json": "e04a54fb92f4b1fb3af3fd992ea922c1b9d9074180024767141877048b5364da",
+    "phase3_generation.csv": "923fa5834fb90c621cedfd4917aba34433604a05c734f88d326a7d997f3f30d8",
+    "phase3_generation.json": "6b3df40604fc53e5cf11ea70093af42dc1f61dd74b6264fd8aa3de603649fb63",
+    "phase3_provider_comparison.csv": "15fba802d32689350b18d75f82fd6d80020f9ee0ad0caaacd74d17d3003941dc",
+    "phase3_provider_comparison.json": "8101900f2f0c29561979dcc267a6c00a06850c48ab24183de5dcb77bc0a652dd",
+    "phase4_performance.csv": "cf73e9712aecd084069e83ae19cc6a1c028ce073c72ecab7ff9bbe421a783149",
+    "phase4_performance.json": "c24b5e41fa7612a07c0bf9958ff07fa1f594a47b71db47b9e91b5368ee05ad1a",
+    "phase5_telemetry.csv": "b549653ced69697bfcb308e8901b4385d5515b4cfd3bfd6ab02b1a108c130986",
+    "phase5_telemetry.json": "c588d44424e8671385e80e8ea51bc102a98b84d3d77cce807487a152fdb81179",
+    "phase7_anomalies.csv": "5486fabb8d40de559b86498c9ed97c225a21d0ab1844634bf1d7bd38211b6f7e",
+    "phase7_anomalies.json": "b35bbe1f8cd72729c3f2f44bd14fe1c66a22bb1f9bbdc472c64130dc6a8dbd89",
+    "phase8_chunk_benchmark.csv": "f72ecf02bd87929559808ef1d77e34020a27a8f18100ac74390fbbed3bd62fc3",
+    "phase8_chunk_benchmark.json": "b130d53774f8b3ab41e8456d89e41f4b0b9f01bb6a14811524eb1d3dc7a791fc",
+    "phase9_memory.csv": "b522afbf5a1bfedc336599ba93b104f3239344af4db110a5c33ca6f05c018cda",
+    "phase9_memory.json": "8187c8705291d1d4a42266f7c3811098c379f76a10ecbccd29aad8b484439f44"
+  },
+  "limitations": [
+    "Las métricas del corpus fijo no sustituyen evaluación humana.",
+    "Las respuestas externas dependen de disponibilidad y cuotas de proveedores.",
+    "Las comparaciones de modelos requieren habilitar Mistral/Gemini y cuota real."
+  ]
+}

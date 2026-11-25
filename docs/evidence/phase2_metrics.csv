@@ -1,0 +1,51 @@
+run,id,category,query,latency_ms,precision_at_3,recall_at_3,mrr,ndcg_at_3,context_relevance,coverage,fidelity,answer_relevance,classification,error_category,retrieved_count
+1,q1,factual,¿Qué son las redes neuronales?,0.8271,0.333333,1.0,1.0,1.0,0.6,1.0,1.0,0.644843,supported,partial_context,3
+1,q2,factual,¿Cómo aprende el aprendizaje automático?,0.2497,0.333333,1.0,0.333333,0.5,0.383539,1.0,1.0,0.037445,partially_supported,partial_context,3
+1,q3,factual,¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?,0.2401,0.333333,0.5,0.5,0.521296,0.220168,1.0,1.0,0.065637,partially_supported,partial_context,3
+1,q4,architecture,¿Qué hace RAG en el proyecto?,0.2321,0.333333,1.0,1.0,1.0,0.190288,1.0,1.0,0.229167,partially_supported,partial_context,3
+1,q5,architecture,¿Para qué sirven los embeddings?,0.2165,0.333333,1.0,1.0,1.0,0.454638,1.0,1.0,0.336269,partially_supported,partial_context,3
+1,q6,architecture,¿Cómo separa LangGraph las responsabilidades del agente?,0.2186,0.0,0.0,0.0,0.0,0.326437,0.333333,1.0,0.269605,partially_supported,retrieval_miss,3
+1,q7,memory,¿Qué diferencia existe entre memoria corta y memoria persistente?,0.2275,0.333333,1.0,1.0,1.0,0.324707,1.0,1.0,0.398352,supported,partial_context,3
+1,q8,observability,¿Qué permite medir la observabilidad de un agente?,0.2293,0.333333,1.0,1.0,1.0,0.464876,1.0,1.0,0.515502,supported,partial_context,3
+1,q9,vague,¿Cómo funciona esto?,0.2196,0.0,0.0,0.0,0.0,0.003914,1.0,1.0,0.017588,partially_supported,partial_context,3
+1,q10,no_evidence,¿Cuál es el capital administrativo del año 1847 en Marte?,0.2208,0.0,0.0,0.0,0.0,0.108055,1.0,1.0,0.160109,partially_supported,partial_context,3
+2,q1,factual,¿Qué son las redes neuronales?,0.2284,0.333333,1.0,1.0,1.0,0.6,1.0,1.0,0.644843,supported,partial_context,3
+2,q2,factual,¿Cómo aprende el aprendizaje automático?,0.2225,0.333333,1.0,0.333333,0.5,0.383539,1.0,1.0,0.037445,partially_supported,partial_context,3
+2,q3,factual,¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?,0.2352,0.333333,0.5,0.5,0.521296,0.220168,1.0,1.0,0.065637,partially_supported,partial_context,3
+2,q4,architecture,¿Qué hace RAG en el proyecto?,0.2376,0.333333,1.0,1.0,1.0,0.190288,1.0,1.0,0.229167,partially_supported,partial_context,3
+2,q5,architecture,¿Para qué sirven los embeddings?,0.2143,0.333333,1.0,1.0,1.0,0.454638,1.0,1.0,0.336269,partially_supported,partial_context,3
+2,q6,architecture,¿Cómo separa LangGraph las responsabilidades del agente?,0.2229,0.0,0.0,0.0,0.0,0.326437,0.333333,1.0,0.269605,partially_supported,retrieval_miss,3
+2,q7,memory,¿Qué diferencia existe entre memoria corta y memoria persistente?,0.2216,0.333333,1.0,1.0,1.0,0.324707,1.0,1.0,0.398352,supported,partial_context,3
+2,q8,observability,¿Qué permite medir la observabilidad de un agente?,0.2252,0.333333,1.0,1.0,1.0,0.464876,1.0,1.0,0.515502,supported,partial_context,3
+2,q9,vague,¿Cómo funciona esto?,0.2146,0.0,0.0,0.0,0.0,0.003914,1.0,1.0,0.017588,partially_supported,partial_context,3
+2,q10,no_evidence,¿Cuál es el capital administrativo del año 1847 en Marte?,0.2233,0.0,0.0,0.0,0.0,0.108055,1.0,1.0,0.160109,partially_supported,partial_context,3
+3,q1,factual,¿Qué son las redes neuronales?,0.2211,0.333333,1.0,1.0,1.0,0.6,1.0,1.0,0.644843,supported,partial_context,3
+3,q2,factual,¿Cómo aprende el aprendizaje automático?,0.2283,0.333333,1.0,0.333333,0.5,0.383539,1.0,1.0,0.037445,partially_supported,partial_context,3
+3,q3,factual,¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?,0.2324,0.333333,0.5,0.5,0.521296,0.220168,1.0,1.0,0.065637,partially_supported,partial_context,3
+3,q4,architecture,¿Qué hace RAG en el proyecto?,0.232,0.333333,1.0,1.0,1.0,0.190288,1.0,1.0,0.229167,partially_supported,partial_context,3
+3,q5,architecture,¿Para qué sirven los embeddings?,0.2161,0.333333,1.0,1.0,1.0,0.454638,1.0,1.0,0.336269,partially_supported,partial_context,3
+3,q6,architecture,¿Cómo separa LangGraph las responsabilidades del agente?,0.2167,0.0,0.0,0.0,0.0,0.326437,0.333333,1.0,0.269605,partially_supported,retrieval_miss,3
+3,q7,memory,¿Qué diferencia existe entre memoria corta y memoria persistente?,0.2292,0.333333,1.0,1.0,1.0,0.324707,1.0,1.0,0.398352,supported,partial_context,3
+3,q8,observability,¿Qué permite medir la observabilidad de un agente?,0.2447,0.333333,1.0,1.0,1.0,0.464876,1.0,1.0,0.515502,supported,partial_context,3
+3,q9,vague,¿Cómo funciona esto?,0.2213,0.0,0.0,0.0,0.0,0.003914,1.0,1.0,0.017588,partially_supported,partial_context,3
+3,q10,no_evidence,¿Cuál es el capital administrativo del año 1847 en Marte?,0.2224,0.0,0.0,0.0,0.0,0.108055,1.0,1.0,0.160109,partially_supported,partial_context,3
+4,q1,factual,¿Qué son las redes neuronales?,0.2221,0.333333,1.0,1.0,1.0,0.6,1.0,1.0,0.644843,supported,partial_context,3
+4,q2,factual,¿Cómo aprende el aprendizaje automático?,0.2255,0.333333,1.0,0.333333,0.5,0.383539,1.0,1.0,0.037445,partially_supported,partial_context,3
+4,q3,factual,¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?,0.2275,0.333333,0.5,0.5,0.521296,0.220168,1.0,1.0,0.065637,partially_supported,partial_context,3
+4,q4,architecture,¿Qué hace RAG en el proyecto?,0.2497,0.333333,1.0,1.0,1.0,0.190288,1.0,1.0,0.229167,partially_supported,partial_context,3
+4,q5,architecture,¿Para qué sirven los embeddings?,0.2257,0.333333,1.0,1.0,1.0,0.454638,1.0,1.0,0.336269,partially_supported,partial_context,3
+4,q6,architecture,¿Cómo separa LangGraph las responsabilidades del agente?,0.2224,0.0,0.0,0.0,0.0,0.326437,0.333333,1.0,0.269605,partially_supported,retrieval_miss,3
+4,q7,memory,¿Qué diferencia existe entre memoria corta y memoria persistente?,0.229,0.333333,1.0,1.0,1.0,0.324707,1.0,1.0,0.398352,supported,partial_context,3
+4,q8,observability,¿Qué permite medir la observabilidad de un agente?,0.2584,0.333333,1.0,1.0,1.0,0.464876,1.0,1.0,0.515502,supported,partial_context,3
+4,q9,vague,¿Cómo funciona esto?,0.224,0.0,0.0,0.0,0.0,0.003914,1.0,1.0,0.017588,partially_supported,partial_context,3
+4,q10,no_evidence,¿Cuál es el capital administrativo del año 1847 en Marte?,0.2263,0.0,0.0,0.0,0.0,0.108055,1.0,1.0,0.160109,partially_supported,partial_context,3
+5,q1,factual,¿Qué son las redes neuronales?,0.2509,0.333333,1.0,1.0,1.0,0.6,1.0,1.0,0.644843,supported,partial_context,3
+5,q2,factual,¿Cómo aprende el aprendizaje automático?,0.2421,0.333333,1.0,0.333333,0.5,0.383539,1.0,1.0,0.037445,partially_supported,partial_context,3
+5,q3,factual,¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?,0.2331,0.333333,0.5,0.5,0.521296,0.220168,1.0,1.0,0.065637,partially_supported,partial_context,3
+5,q4,architecture,¿Qué hace RAG en el proyecto?,0.2356,0.333333,1.0,1.0,1.0,0.190288,1.0,1.0,0.229167,partially_supported,partial_context,3
+5,q5,architecture,¿Para qué sirven los embeddings?,0.2172,0.333333,1.0,1.0,1.0,0.454638,1.0,1.0,0.336269,partially_supported,partial_context,3
+5,q6,architecture,¿Cómo separa LangGraph las responsabilidades del agente?,0.227,0.0,0.0,0.0,0.0,0.326437,0.333333,1.0,0.269605,partially_supported,retrieval_miss,3
+5,q7,memory,¿Qué diferencia existe entre memoria corta y memoria persistente?,0.2244,0.333333,1.0,1.0,1.0,0.324707,1.0,1.0,0.398352,supported,partial_context,3
+5,q8,observability,¿Qué permite medir la observabilidad de un agente?,0.2304,0.333333,1.0,1.0,1.0,0.464876,1.0,1.0,0.515502,supported,partial_context,3
+5,q9,vague,¿Cómo funciona esto?,0.2175,0.0,0.0,0.0,0.0,0.003914,1.0,1.0,0.017588,partially_supported,partial_context,3
+5,q10,no_evidence,¿Cuál es el capital administrativo del año 1847 en Marte?,0.2628,0.0,0.0,0.0,0.0,0.108055,1.0,1.0,0.160109,partially_supported,partial_context,3

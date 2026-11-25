@@ -1,0 +1,97 @@
+{
+  "generated_at_utc": "2026-11-24T22:43:44.886508+00:00",
+  "mode": "local_without_external_llm",
+  "provider": "local",
+  "session_id": "demo_ep3",
+  "question": "¿Qué son las redes neuronales y cómo aprende un modelo?",
+  "answer": "Según la evidencia de documentos_academicos_universitarios, ¿Qué son las redes neuronales y cómo aprende un modelo? se explica como: Las redes neuronales son modelos computacionales inspirados en el cerebro humano. Aprenden. Es una respuesta breve basada en documentos académicos.",
+  "history_length": 2,
+  "trace_id": "demo_ep3-20261124224344394074",
+  "trace_event_count": 9,
+  "trace_events": [
+    "router_decision",
+    "node_latency",
+    "local_retrieval",
+    "node_latency",
+    "node_latency",
+    "observability",
+    "node_latency",
+    "finalizer_output",
+    "node_latency"
+  ],
+  "benchmark": [
+    {
+      "query": "¿Qué son las redes neuronales?",
+      "result_count": 3,
+      "top_score": 0.9486833214759827,
+      "avg_score": 0.3162277738253276,
+      "relevant": true,
+      "index_summary": {
+        "index_name": "daikoku_local_index",
+        "document_count": 3,
+        "sources": {
+          "inline_document": 3
+        }
+      },
+      "backend": "faiss",
+      "latency_ms": 0.116,
+      "domain": "documentos_academicos_universitarios",
+      "benchmark_duration_ms": 0.0
+    },
+    {
+      "query": "¿Cómo aprende un modelo automático?",
+      "result_count": 3,
+      "top_score": 0.4472135901451111,
+      "avg_score": 0.2544804513454437,
+      "relevant": true,
+      "index_summary": {
+        "index_name": "daikoku_local_index",
+        "document_count": 3,
+        "sources": {
+          "inline_document": 3
+        }
+      },
+      "backend": "faiss",
+      "latency_ms": 0.035,
+      "domain": "documentos_academicos_universitarios",
+      "benchmark_duration_ms": 0.0
+    },
+    {
+      "query": "¿Qué hace LangGraph?",
+      "result_count": 3,
+      "top_score": 0.0,
+      "avg_score": 0.0,
+      "relevant": true,
+      "index_summary": {
+        "index_name": "daikoku_local_index",
+        "document_count": 3,
+        "sources": {
+          "inline_document": 3
+        }
+      },
+      "backend": "faiss",
+      "latency_ms": 0.022,
+      "domain": "documentos_academicos_universitarios",
+      "benchmark_duration_ms": 0.0
+    },
+    {
+      "query": "¿Qué es RAG?",
+      "result_count": 3,
+      "top_score": 0.0,
+      "avg_score": 0.0,
+      "relevant": true,
+      "index_summary": {
+        "index_name": "daikoku_local_index",
+        "document_count": 3,
+        "sources": {
+          "inline_document": 3
+        }
+      },
+      "backend": "faiss",
+      "latency_ms": 0.018,
+      "domain": "documentos_academicos_universitarios",
+      "benchmark_duration_ms": 0.0
+    }
+  ],
+  "safety": "No se incluyen claves ni datos personales."
+}

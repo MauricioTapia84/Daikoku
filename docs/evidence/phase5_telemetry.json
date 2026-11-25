@@ -1,0 +1,41 @@
+{
+  "generated_at_utc": "2026-11-24T17:42:41.956970+00:00",
+  "session_id": "phase5_evidence_session",
+  "answer_length": 220,
+  "session_event_count": 9,
+  "trace_count": 1,
+  "trace_complete": {
+    "phase5_evidence_session-20261124174240693080": {
+      "record_count": 9,
+      "has_node_latency": true,
+      "has_finalizer": true,
+      "event_names": [
+        "router_decision",
+        "node_latency",
+        "local_retrieval",
+        "node_latency",
+        "node_latency",
+        "observability",
+        "node_latency",
+        "finalizer_output",
+        "node_latency"
+      ]
+    }
+  },
+  "telemetry_summary": {
+    "record_count": 24,
+    "event_counts": {
+      "router_decision": 2,
+      "node_latency": 12,
+      "tool_layer": 2,
+      "local_retrieval": 2,
+      "memory_snapshot": 2,
+      "observability": 2,
+      "finalizer_output": 2
+    },
+    "session_count": 2,
+    "trace_count": 2,
+    "jsonl_path": "C:\\Users\\admin\\Documents\\GitHub\\Daikoku\\data\\traces\\traces.jsonl"
+  },
+  "redacted_count": 0
+}

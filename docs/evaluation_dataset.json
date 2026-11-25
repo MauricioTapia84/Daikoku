@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0",
+  "relevance_scale": {
+    "0": "irrelevant",
+    "1": "partially_relevant",
+    "2": "relevant"
+  },
+  "corpus": [
+    {
+      "source": "daikoku_neural_networks",
+      "chunk_id": 1,
+      "text": "Las redes neuronales son modelos computacionales inspirados en el cerebro humano. Aprenden patrones a partir de datos ajustando los pesos de sus conexiones mediante un proceso de entrenamiento."
+    },
+    {
+      "source": "daikoku_machine_learning",
+      "chunk_id": 1,
+      "text": "El aprendizaje automático utiliza algoritmos que encuentran patrones en datos de ejemplos y emplean esos patrones para hacer predicciones o tomar decisiones."
+    },
+    {
+      "source": "daikoku_deep_learning",
+      "chunk_id": 1,
+      "text": "El aprendizaje profundo usa redes neuronales con múltiples capas para representar relaciones complejas en datos como texto, imágenes o audio."
+    },
+    {
+      "source": "daikoku_rag",
+      "chunk_id": 1,
+      "text": "La recuperación aumentada por generación, o RAG, primero recupera fragmentos relevantes de una base de conocimiento y después los incorpora al contexto utilizado por el modelo generativo."
+    },
+    {
+      "source": "daikoku_embeddings",
+      "chunk_id": 1,
+      "text": "Los embeddings representan texto como vectores numéricos en un espacio semántico. Permiten comparar consultas y documentos mediante distancia o similitud coseno."
+    },
+    {
+      "source": "daikoku_langgraph",
+      "chunk_id": 1,
+      "text": "LangGraph permite representar el flujo de un agente mediante nodos y estados. Un grafo puede separar decisiones de routing, recuperación, memoria, observabilidad y generación final."
+    },
+    {
+      "source": "daikoku_memory",
+      "chunk_id": 1,
+      "text": "La memoria de corto plazo conserva el historial reciente de una conversación, mientras la memoria persistente mantiene resúmenes o registros recuperables entre sesiones."
+    },
+    {
+      "source": "daikoku_observability",
+      "chunk_id": 1,
+      "text": "La observabilidad registra eventos, trazas, latencias y errores de cada ejecución. Permite diagnosticar decisiones del agente y comparar su comportamiento bajo distintas entradas."
+    }
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "category": "factual",
+      "query": "¿Qué son las redes neuronales?",
+      "relevant_chunks": [{"source": "daikoku_neural_networks", "chunk_id": 1, "grade": 2}],
+      "expected_response_terms": ["pesos", "datos", "patrones"]
+    },
+    {
+      "id": "q2",
+      "category": "factual",
+      "query": "¿Cómo aprende el aprendizaje automático?",
+      "relevant_chunks": [{"source": "daikoku_machine_learning", "chunk_id": 1, "grade": 2}],
+      "expected_response_terms": ["algoritmos", "datos", "patrones"]
+    },
+    {
+      "id": "q3",
+      "category": "factual",
+      "query": "¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?",
+      "relevant_chunks": [
+        {"source": "daikoku_deep_learning", "chunk_id": 1, "grade": 2},
+        {"source": "daikoku_machine_learning", "chunk_id": 1, "grade": 1}
+      ],
+      "expected_response_terms": ["redes neuronales", "capas"]
+    },
+    {
+      "id": "q4",
+      "category": "architecture",
+      "query": "¿Qué hace RAG en el proyecto?",
+      "relevant_chunks": [{"source": "daikoku_rag", "chunk_id": 1, "grade": 2}],
+      "expected_response_terms": ["recupera", "contexto", "generativo"]
+    },
+    {
+      "id": "q5",
+      "category": "architecture",
+      "query": "¿Para qué sirven los embeddings?",
+      "relevant_chunks": [{"source": "daikoku_embeddings", "chunk_id": 1, "grade": 2}],
+      "expected_response_terms": ["vectores", "similitud"]
+    },
+    {
+      "id": "q6",
+      "category": "architecture",
+      "query": "¿Cómo separa LangGraph las responsabilidades del agente?",
+      "relevant_chunks": [{"source": "daikoku_langgraph", "chunk_id": 1, "grade": 2}],
+      "expected_response_terms": ["nodos", "routing", "memoria"]
+    },
+    {
+      "id": "q7",
+      "category": "memory",
+      "query": "¿Qué diferencia existe entre memoria corta y memoria persistente?",
+      "relevant_chunks": [{"source": "daikoku_memory", "chunk_id": 1, "grade": 2}],
+      "expected_response_terms": ["historial", "persistente", "sesiones"]
+    },
+    {
+      "id": "q8",
+      "category": "observability",
+      "query": "¿Qué permite medir la observabilidad de un agente?",
+      "relevant_chunks": [{"source": "daikoku_observability", "chunk_id": 1, "grade": 2}],
+      "expected_response_terms": ["eventos", "trazas", "latencias", "errores"]
+    },
+    {
+      "id": "q9",
+      "category": "vague",
+      "query": "¿Cómo funciona esto?",
+      "relevant_chunks": [],
+      "expected_response_terms": []
+    },
+    {
+      "id": "q10",
+      "category": "no_evidence",
+      "query": "¿Cuál es el capital administrativo del año 1847 en Marte?",
+      "relevant_chunks": [],
+      "expected_response_terms": []
+    }
+  ]
+}

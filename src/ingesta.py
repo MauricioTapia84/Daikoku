@@ -131,3 +131,42 @@ def load_documents(paths: Iterable[str], chunk_size: int = 500, overlap: int = 8
         except (FileNotFoundError, OSError, ValueError) as exc:
             logger.warning("No se pudo procesar el documento %s: %s", file_path, exc)
     return documents
+
+
+def chunk_text_with_metadata(
+    text: str,
+    source: str = "inline_document",
+    chunk_size: int = 500,
+    overlap: int = 80,
+) -> list[dict]:
+    if chunk_size <= 0:
+        raise ValueError("chunk_size must be greater than zero")
+    if overlap < 0:
+        raise ValueError("overlap must be zero or greater")
+
+    chunks = chunk_text(text, chunk_size=chunk_size, overlap=overlap)
+    normalized = re.sub(r"\s+", " ", str(text or "")).strip()
+    cursor = 0
+    output = []
+
+    for chunk_id, chunk in enumerate(chunks):
+        start = normalized.find(chunk, cursor)
+        if start < 0:
+            start = cursor
+        end = start + len(chunk)
+        output.append({
+            "text": chunk,
+            "metadata": {
+                "source": source,
+                "title": source,
+                "chunk_id": chunk_id,
+                "document_type": "text",
+                "chunk_size": chunk_size,
+                "overlap": overlap,
+                "char_start": start,
+                "char_end": end,
+            },
+        })
+        cursor = max(start + 1, end - overlap)
+
+    return output

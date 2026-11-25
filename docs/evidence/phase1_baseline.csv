@@ -1,0 +1,51 @@
+run,id,category,query,latency_ms,precision_at_3,recall_at_3,mrr,ndcg_at_3
+1,q1,factual,¿Qué son las redes neuronales?,0.097,0.333333,1.0,1.0,1.0
+1,q2,factual,¿Cómo aprende el aprendizaje automático?,0.022,0.0,0.0,0.0,0.0
+1,q3,factual,¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?,0.018,0.333333,0.5,0.5,0.63093
+1,q4,architecture,¿Qué hace RAG en el proyecto?,0.014,0.0,0.0,0.0,0.0
+1,q5,architecture,¿Para qué sirven los embeddings?,0.014,0.0,0.0,0.0,0.0
+1,q6,architecture,¿Cómo separa LangGraph las responsabilidades del agente?,0.014,0.0,0.0,0.0,0.0
+1,q7,memory,¿Qué diferencia existe entre memoria corta y memoria persistente?,0.014,0.0,0.0,0.0,0.0
+1,q8,observability,¿Qué permite medir la observabilidad de un agente?,0.013,0.0,0.0,0.0,0.0
+1,q9,vague,¿Cómo funciona esto?,0.011,0.0,0.0,0.0,0.0
+1,q10,no_evidence,¿Cuál es el capital administrativo del año 1847 en Marte?,0.014,0.0,0.0,0.0,0.0
+2,q1,factual,¿Qué son las redes neuronales?,0.013,0.333333,1.0,1.0,1.0
+2,q2,factual,¿Cómo aprende el aprendizaje automático?,0.013,0.0,0.0,0.0,0.0
+2,q3,factual,¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?,0.014,0.333333,0.5,0.5,0.63093
+2,q4,architecture,¿Qué hace RAG en el proyecto?,0.016,0.0,0.0,0.0,0.0
+2,q5,architecture,¿Para qué sirven los embeddings?,0.011,0.0,0.0,0.0,0.0
+2,q6,architecture,¿Cómo separa LangGraph las responsabilidades del agente?,0.012,0.0,0.0,0.0,0.0
+2,q7,memory,¿Qué diferencia existe entre memoria corta y memoria persistente?,0.012,0.0,0.0,0.0,0.0
+2,q8,observability,¿Qué permite medir la observabilidad de un agente?,0.011,0.0,0.0,0.0,0.0
+2,q9,vague,¿Cómo funciona esto?,0.01,0.0,0.0,0.0,0.0
+2,q10,no_evidence,¿Cuál es el capital administrativo del año 1847 en Marte?,0.012,0.0,0.0,0.0,0.0
+3,q1,factual,¿Qué son las redes neuronales?,0.012,0.333333,1.0,1.0,1.0
+3,q2,factual,¿Cómo aprende el aprendizaje automático?,0.011,0.0,0.0,0.0,0.0
+3,q3,factual,¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?,0.012,0.333333,0.5,0.5,0.63093
+3,q4,architecture,¿Qué hace RAG en el proyecto?,0.012,0.0,0.0,0.0,0.0
+3,q5,architecture,¿Para qué sirven los embeddings?,0.01,0.0,0.0,0.0,0.0
+3,q6,architecture,¿Cómo separa LangGraph las responsabilidades del agente?,0.012,0.0,0.0,0.0,0.0
+3,q7,memory,¿Qué diferencia existe entre memoria corta y memoria persistente?,0.013,0.0,0.0,0.0,0.0
+3,q8,observability,¿Qué permite medir la observabilidad de un agente?,0.011,0.0,0.0,0.0,0.0
+3,q9,vague,¿Cómo funciona esto?,0.01,0.0,0.0,0.0,0.0
+3,q10,no_evidence,¿Cuál es el capital administrativo del año 1847 en Marte?,0.012,0.0,0.0,0.0,0.0
+4,q1,factual,¿Qué son las redes neuronales?,0.011,0.333333,1.0,1.0,1.0
+4,q2,factual,¿Cómo aprende el aprendizaje automático?,0.011,0.0,0.0,0.0,0.0
+4,q3,factual,¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?,0.012,0.333333,0.5,0.5,0.63093
+4,q4,architecture,¿Qué hace RAG en el proyecto?,0.013,0.0,0.0,0.0,0.0
+4,q5,architecture,¿Para qué sirven los embeddings?,0.01,0.0,0.0,0.0,0.0
+4,q6,architecture,¿Cómo separa LangGraph las responsabilidades del agente?,0.011,0.0,0.0,0.0,0.0
+4,q7,memory,¿Qué diferencia existe entre memoria corta y memoria persistente?,0.012,0.0,0.0,0.0,0.0
+4,q8,observability,¿Qué permite medir la observabilidad de un agente?,0.011,0.0,0.0,0.0,0.0
+4,q9,vague,¿Cómo funciona esto?,0.011,0.0,0.0,0.0,0.0
+4,q10,no_evidence,¿Cuál es el capital administrativo del año 1847 en Marte?,0.012,0.0,0.0,0.0,0.0
+5,q1,factual,¿Qué son las redes neuronales?,0.012,0.333333,1.0,1.0,1.0
+5,q2,factual,¿Cómo aprende el aprendizaje automático?,0.011,0.0,0.0,0.0,0.0
+5,q3,factual,¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?,0.012,0.333333,0.5,0.5,0.63093
+5,q4,architecture,¿Qué hace RAG en el proyecto?,0.012,0.0,0.0,0.0,0.0
+5,q5,architecture,¿Para qué sirven los embeddings?,0.01,0.0,0.0,0.0,0.0
+5,q6,architecture,¿Cómo separa LangGraph las responsabilidades del agente?,0.011,0.0,0.0,0.0,0.0
+5,q7,memory,¿Qué diferencia existe entre memoria corta y memoria persistente?,0.012,0.0,0.0,0.0,0.0
+5,q8,observability,¿Qué permite medir la observabilidad de un agente?,0.011,0.0,0.0,0.0,0.0
+5,q9,vague,¿Cómo funciona esto?,0.009,0.0,0.0,0.0,0.0
+5,q10,no_evidence,¿Cuál es el capital administrativo del año 1847 en Marte?,0.012,0.0,0.0,0.0,0.0

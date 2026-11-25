@@ -1,0 +1,5 @@
+control,ok,attempts,detail
+retry_with_backoff,True,3,none
+circuit_breaker,False,3,transient
+max_nodes,True,11,12
+max_retries,True,2,3

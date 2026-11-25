@@ -1,0 +1,1589 @@
+{
+  "summary": {
+    "generated_at_utc": "2026-11-24T22:49:22.160518+00:00",
+    "dataset": "docs\\evaluation_dataset.json",
+    "run_count": 5,
+    "backend": "faiss",
+    "backend_info": {
+      "backend": "faiss",
+      "index_name": "phase1_evaluation_index",
+      "document_count": 8,
+      "available_backends": [
+        "chroma",
+        "faiss",
+        "in_memory"
+      ],
+      "standard_backend": "faiss",
+      "status": "ok"
+    },
+    "metrics": {
+      "precision_at_3": {
+        "mean": 0.066667,
+        "median": 0.0,
+        "p95": 0.333333
+      },
+      "recall_at_3": {
+        "mean": 0.15,
+        "median": 0.0,
+        "p95": 1.0
+      },
+      "mrr": {
+        "mean": 0.15,
+        "median": 0.0,
+        "p95": 1.0
+      },
+      "ndcg_at_3": {
+        "mean": 0.163093,
+        "median": 0.0,
+        "p95": 1.0
+      }
+    },
+    "latency_ms": {
+      "mean": 0.014,
+      "median": 0.012,
+      "p95": 0.014
+    }
+  },
+  "runs": [
+    {
+      "run": 1,
+      "latency_ms_mean": 0.023,
+      "latency_ms_median": 0.014,
+      "latency_ms_p95": 0.022,
+      "queries": [
+        {
+          "id": "q1",
+          "category": "factual",
+          "query": "¿Qué son las redes neuronales?",
+          "latency_ms": 0.097,
+          "retrieved": [
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.727607,
+              "grade": 2
+            },
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.666667,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.333333,
+          "recall_at_3": 1.0,
+          "mrr": 1.0,
+          "ndcg_at_3": 1.0
+        },
+        {
+          "id": "q2",
+          "category": "factual",
+          "query": "¿Cómo aprende el aprendizaje automático?",
+          "latency_ms": 0.022,
+          "retrieved": [
+            {
+              "source": "daikoku_rag",
+              "chunk_id": 1,
+              "score": 1.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.666667,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.485071,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q3",
+          "category": "factual",
+          "query": "¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?",
+          "latency_ms": 0.018,
+          "retrieved": [
+            {
+              "source": "daikoku_rag",
+              "chunk_id": 1,
+              "score": 1.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.666667,
+              "grade": 2
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.485071,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.333333,
+          "recall_at_3": 0.5,
+          "mrr": 0.5,
+          "ndcg_at_3": 0.63093
+        },
+        {
+          "id": "q4",
+          "category": "architecture",
+          "query": "¿Qué hace RAG en el proyecto?",
+          "latency_ms": 0.014,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q5",
+          "category": "architecture",
+          "query": "¿Para qué sirven los embeddings?",
+          "latency_ms": 0.014,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q6",
+          "category": "architecture",
+          "query": "¿Cómo separa LangGraph las responsabilidades del agente?",
+          "latency_ms": 0.014,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q7",
+          "category": "memory",
+          "query": "¿Qué diferencia existe entre memoria corta y memoria persistente?",
+          "latency_ms": 0.014,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q8",
+          "category": "observability",
+          "query": "¿Qué permite medir la observabilidad de un agente?",
+          "latency_ms": 0.013,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q9",
+          "category": "vague",
+          "query": "¿Cómo funciona esto?",
+          "latency_ms": 0.011,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q10",
+          "category": "no_evidence",
+          "query": "¿Cuál es el capital administrativo del año 1847 en Marte?",
+          "latency_ms": 0.014,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "latency_ms_mean": 0.012,
+      "latency_ms_median": 0.012,
+      "latency_ms_p95": 0.014,
+      "queries": [
+        {
+          "id": "q1",
+          "category": "factual",
+          "query": "¿Qué son las redes neuronales?",
+          "latency_ms": 0.013,
+          "retrieved": [
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.727607,
+              "grade": 2
+            },
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.666667,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.333333,
+          "recall_at_3": 1.0,
+          "mrr": 1.0,
+          "ndcg_at_3": 1.0
+        },
+        {
+          "id": "q2",
+          "category": "factual",
+          "query": "¿Cómo aprende el aprendizaje automático?",
+          "latency_ms": 0.013,
+          "retrieved": [
+            {
+              "source": "daikoku_rag",
+              "chunk_id": 1,
+              "score": 1.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.666667,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.485071,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q3",
+          "category": "factual",
+          "query": "¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?",
+          "latency_ms": 0.014,
+          "retrieved": [
+            {
+              "source": "daikoku_rag",
+              "chunk_id": 1,
+              "score": 1.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.666667,
+              "grade": 2
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.485071,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.333333,
+          "recall_at_3": 0.5,
+          "mrr": 0.5,
+          "ndcg_at_3": 0.63093
+        },
+        {
+          "id": "q4",
+          "category": "architecture",
+          "query": "¿Qué hace RAG en el proyecto?",
+          "latency_ms": 0.016,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q5",
+          "category": "architecture",
+          "query": "¿Para qué sirven los embeddings?",
+          "latency_ms": 0.011,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q6",
+          "category": "architecture",
+          "query": "¿Cómo separa LangGraph las responsabilidades del agente?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q7",
+          "category": "memory",
+          "query": "¿Qué diferencia existe entre memoria corta y memoria persistente?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q8",
+          "category": "observability",
+          "query": "¿Qué permite medir la observabilidad de un agente?",
+          "latency_ms": 0.011,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q9",
+          "category": "vague",
+          "query": "¿Cómo funciona esto?",
+          "latency_ms": 0.01,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q10",
+          "category": "no_evidence",
+          "query": "¿Cuál es el capital administrativo del año 1847 en Marte?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "latency_ms_mean": 0.011,
+      "latency_ms_median": 0.012,
+      "latency_ms_p95": 0.012,
+      "queries": [
+        {
+          "id": "q1",
+          "category": "factual",
+          "query": "¿Qué son las redes neuronales?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.727607,
+              "grade": 2
+            },
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.666667,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.333333,
+          "recall_at_3": 1.0,
+          "mrr": 1.0,
+          "ndcg_at_3": 1.0
+        },
+        {
+          "id": "q2",
+          "category": "factual",
+          "query": "¿Cómo aprende el aprendizaje automático?",
+          "latency_ms": 0.011,
+          "retrieved": [
+            {
+              "source": "daikoku_rag",
+              "chunk_id": 1,
+              "score": 1.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.666667,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.485071,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q3",
+          "category": "factual",
+          "query": "¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_rag",
+              "chunk_id": 1,
+              "score": 1.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.666667,
+              "grade": 2
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.485071,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.333333,
+          "recall_at_3": 0.5,
+          "mrr": 0.5,
+          "ndcg_at_3": 0.63093
+        },
+        {
+          "id": "q4",
+          "category": "architecture",
+          "query": "¿Qué hace RAG en el proyecto?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q5",
+          "category": "architecture",
+          "query": "¿Para qué sirven los embeddings?",
+          "latency_ms": 0.01,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q6",
+          "category": "architecture",
+          "query": "¿Cómo separa LangGraph las responsabilidades del agente?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q7",
+          "category": "memory",
+          "query": "¿Qué diferencia existe entre memoria corta y memoria persistente?",
+          "latency_ms": 0.013,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q8",
+          "category": "observability",
+          "query": "¿Qué permite medir la observabilidad de un agente?",
+          "latency_ms": 0.011,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q9",
+          "category": "vague",
+          "query": "¿Cómo funciona esto?",
+          "latency_ms": 0.01,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q10",
+          "category": "no_evidence",
+          "query": "¿Cuál es el capital administrativo del año 1847 en Marte?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        }
+      ]
+    },
+    {
+      "run": 4,
+      "latency_ms_mean": 0.011,
+      "latency_ms_median": 0.011,
+      "latency_ms_p95": 0.012,
+      "queries": [
+        {
+          "id": "q1",
+          "category": "factual",
+          "query": "¿Qué son las redes neuronales?",
+          "latency_ms": 0.011,
+          "retrieved": [
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.727607,
+              "grade": 2
+            },
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.666667,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.333333,
+          "recall_at_3": 1.0,
+          "mrr": 1.0,
+          "ndcg_at_3": 1.0
+        },
+        {
+          "id": "q2",
+          "category": "factual",
+          "query": "¿Cómo aprende el aprendizaje automático?",
+          "latency_ms": 0.011,
+          "retrieved": [
+            {
+              "source": "daikoku_rag",
+              "chunk_id": 1,
+              "score": 1.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.666667,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.485071,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q3",
+          "category": "factual",
+          "query": "¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_rag",
+              "chunk_id": 1,
+              "score": 1.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.666667,
+              "grade": 2
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.485071,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.333333,
+          "recall_at_3": 0.5,
+          "mrr": 0.5,
+          "ndcg_at_3": 0.63093
+        },
+        {
+          "id": "q4",
+          "category": "architecture",
+          "query": "¿Qué hace RAG en el proyecto?",
+          "latency_ms": 0.013,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q5",
+          "category": "architecture",
+          "query": "¿Para qué sirven los embeddings?",
+          "latency_ms": 0.01,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q6",
+          "category": "architecture",
+          "query": "¿Cómo separa LangGraph las responsabilidades del agente?",
+          "latency_ms": 0.011,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q7",
+          "category": "memory",
+          "query": "¿Qué diferencia existe entre memoria corta y memoria persistente?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q8",
+          "category": "observability",
+          "query": "¿Qué permite medir la observabilidad de un agente?",
+          "latency_ms": 0.011,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q9",
+          "category": "vague",
+          "query": "¿Cómo funciona esto?",
+          "latency_ms": 0.011,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q10",
+          "category": "no_evidence",
+          "query": "¿Cuál es el capital administrativo del año 1847 en Marte?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        }
+      ]
+    },
+    {
+      "run": 5,
+      "latency_ms_mean": 0.011,
+      "latency_ms_median": 0.011,
+      "latency_ms_p95": 0.012,
+      "queries": [
+        {
+          "id": "q1",
+          "category": "factual",
+          "query": "¿Qué son las redes neuronales?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.727607,
+              "grade": 2
+            },
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.666667,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.333333,
+          "recall_at_3": 1.0,
+          "mrr": 1.0,
+          "ndcg_at_3": 1.0
+        },
+        {
+          "id": "q2",
+          "category": "factual",
+          "query": "¿Cómo aprende el aprendizaje automático?",
+          "latency_ms": 0.011,
+          "retrieved": [
+            {
+              "source": "daikoku_rag",
+              "chunk_id": 1,
+              "score": 1.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.666667,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.485071,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q3",
+          "category": "factual",
+          "query": "¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_rag",
+              "chunk_id": 1,
+              "score": 1.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.666667,
+              "grade": 2
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.485071,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.333333,
+          "recall_at_3": 0.5,
+          "mrr": 0.5,
+          "ndcg_at_3": 0.63093
+        },
+        {
+          "id": "q4",
+          "category": "architecture",
+          "query": "¿Qué hace RAG en el proyecto?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q5",
+          "category": "architecture",
+          "query": "¿Para qué sirven los embeddings?",
+          "latency_ms": 0.01,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q6",
+          "category": "architecture",
+          "query": "¿Cómo separa LangGraph las responsabilidades del agente?",
+          "latency_ms": 0.011,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q7",
+          "category": "memory",
+          "query": "¿Qué diferencia existe entre memoria corta y memoria persistente?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q8",
+          "category": "observability",
+          "query": "¿Qué permite medir la observabilidad de un agente?",
+          "latency_ms": 0.011,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q9",
+          "category": "vague",
+          "query": "¿Cómo funciona esto?",
+          "latency_ms": 0.009,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        },
+        {
+          "id": "q10",
+          "category": "no_evidence",
+          "query": "¿Cuál es el capital administrativo del año 1847 en Marte?",
+          "latency_ms": 0.012,
+          "retrieved": [
+            {
+              "source": "daikoku_deep_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_machine_learning",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            },
+            {
+              "source": "daikoku_neural_networks",
+              "chunk_id": 1,
+              "score": 0.0,
+              "grade": 0
+            }
+          ],
+          "precision_at_3": 0.0,
+          "recall_at_3": 0.0,
+          "mrr": 0.0,
+          "ndcg_at_3": 0.0
+        }
+      ]
+    }
+  ]
+}

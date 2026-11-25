@@ -64,3 +64,5 @@ docs/pauta/
 
 # Optional: keep project docs tracked
 # docs/
+
+.env

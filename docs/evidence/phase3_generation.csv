@@ -1,0 +1,11 @@
+id,category,query,classification,supported_ratio,coverage,evasive,citations_count,answer_length
+q1,factual,¿Qué son las redes neuronales?,NOT_MENTIONED,0.384615,0.0,False,1,307
+q2,factual,¿Cómo aprende el aprendizaje automático?,NOT_MENTIONED,0.346154,1.0,False,1,318
+q3,factual,¿Qué diferencia hay entre aprendizaje profundo y aprendizaje automático?,NOT_MENTIONED,0.375,1.0,False,2,392
+q4,architecture,¿Qué hace RAG en el proyecto?,NOT_MENTIONED,0.37037,0.333333,False,1,294
+q5,architecture,¿Para qué sirven los embeddings?,NOT_MENTIONED,0.407407,0.5,False,1,304
+q6,architecture,¿Cómo separa LangGraph las responsabilidades del agente?,NOT_MENTIONED,0.3,0.333333,False,1,327
+q7,memory,¿Qué diferencia existe entre memoria corta y memoria persistente?,NOT_MENTIONED,0.37931,0.666667,False,1,333
+q8,observability,¿Qué permite medir la observabilidad de un agente?,NOT_MENTIONED,0.37037,1.0,False,1,325
+q9,vague,¿Cómo funciona esto?,NOT_MENTIONED,0.0,1.0,False,0,149
+q10,no_evidence,¿Cuál es el capital administrativo del año 1847 en Marte?,NOT_MENTIONED,0.0,1.0,False,0,186

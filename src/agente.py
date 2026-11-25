@@ -2,13 +2,21 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
 import requests
+
+from .memory_store import SessionMemoryStore
+from .resilience import CircuitBreaker, ExecutionGuard, ExecutionBudget, health_snapshot
+from .security import detect_prompt_injection, redact_pii, sanitize_untrusted_context, validate_answer_output, validate_tool_policy
+from .observability_open import LocalSpanExporter
+from .checkpoint_adapter import LangGraphCheckpointAdapter
 
 logger = logging.getLogger(__name__)
 if not logger.handlers:
@@ -20,9 +28,10 @@ except Exception:  # pragma: no cover - optional dependency for graph orchestrat
     END = None
     StateGraph = None
 
-from .generacion import generate_answer
+from .generacion import generate_answer, get_llm_provider_status
 from .ingesta import extract_text, load_documents
 from .retrieval import VectorStore
+from .telemetry import TraceStore
 
 
 @dataclass(slots=True)
@@ -202,6 +211,23 @@ class DaikokuAgent:
         self.session_dir.mkdir(parents=True, exist_ok=True)
         self.logger = logging.getLogger("DaikokuAgent")
         self.observability: dict[str, Any] = {"events": [], "sessions": {}}
+        telemetry_root = Path(__file__).resolve().parent.parent / "data" / "traces"
+        self.trace_store = TraceStore(telemetry_root)
+        memory_db = Path(__file__).resolve().parent.parent / "data" / "memory.db"
+        ttl_days = int(os.getenv("DAIKOKU_SESSION_TTL_DAYS", "30") or "30")
+        self.memory_store = SessionMemoryStore(memory_db, ttl_days=ttl_days)
+        from .checkpoint_adapter import LangGraphCheckpointAdapter
+        self.checkpoint_adapter = LangGraphCheckpointAdapter(memory_db)
+        from .at_rest_encryption import AtRestEncryption
+        self.at_rest_encryption = AtRestEncryption()
+        from .observability_open import LocalSpanExporter
+        self.span_exporter = LocalSpanExporter(telemetry_root)
+
+        self.external_circuit = CircuitBreaker(failure_threshold=3, recovery_seconds=30.0)
+        self.circuit_breaker = CircuitBreaker()
+        self.execution_guard = ExecutionGuard(max_nodes=12, max_retries=3)
+        self.execution_budget = ExecutionBudget()
+        self.session_request_windows: dict[str, list[float]] = {}
         self.graph = self.build_graph()
 
     def _make_trace_id(self, session_id: str = "default") -> str:
@@ -213,7 +239,21 @@ class DaikokuAgent:
         self.observability.setdefault("events", []).append(payload)
         session_id = str(details.get("session_id") or "default").strip() or "default"
         self.observability.setdefault("sessions", {}).setdefault(session_id, []).append(payload)
+        payload_details = dict(payload)
+        payload_details.pop("event", None)
+        payload_details.pop("domain", None)
+        payload_details.pop("case_study", None)
+        self.trace_store.append(event, self.domain, self.case_study, **payload_details)
         self.logger.info("agent_event=%s payload=%s", event, payload)
+
+    def get_trace(self, trace_id: str) -> list[dict]:
+        return self.trace_store.get_trace(str(trace_id or ""))
+
+    def get_persistent_session_events(self, session_id: str) -> list[dict]:
+        return self.trace_store.get_session(str(session_id or "default"))
+
+    def get_persistent_telemetry_summary(self) -> dict:
+        return self.trace_store.summary()
 
     def get_observability_summary(self, session_id: str = "default") -> dict:
         session_id = str(session_id or "default").strip() or "default"
@@ -399,6 +439,12 @@ class DaikokuAgent:
         with self.session_path(payload["session_id"]).open("w", encoding="utf-8") as handle:
             json.dump(payload, handle, ensure_ascii=False, indent=2)
 
+        self.memory_store.save_session(
+            payload["session_id"],
+            short_history,
+            memory_summary=session_summary,
+        )
+
     def _load_session_from_disk(self, session_id: str) -> list[dict[str, str]]:
         file_path = self.session_path(session_id)
         if not file_path.exists():
@@ -491,6 +537,8 @@ class DaikokuAgent:
         """Chooses the retrieval path: local memory or external evidence."""
         state_obj = self.validate_workflow_state(state)
         state_obj.trace_id = state_obj.trace_id or self._make_trace_id(state_obj.session_id)
+        if self._is_ambiguous_question(state_obj.question) or any(marker in state_obj.question.lower() for marker in ("repite", "eso", "amplía", "anterior")):
+            state_obj.question = self.contextualize_question(state_obj.question, state_obj.history)
         question = state_obj.question.lower()
 
         local_hits = list(state_obj.context or [])
@@ -578,7 +626,7 @@ class DaikokuAgent:
     def buscar_documentos(self, query: str, top_k: int = 3, min_score: float = 0.05) -> list[str]:
         if not self.store.documents:
             return []
-        results = self.store.search(query, top_k=top_k, min_score=min_score)
+        results = self.store.hybrid_search(query, top_k=top_k, min_score=min_score)
         return [item["text"] for item in results]
 
     def _normalize_external_results(self, results: Sequence[dict[str, str]], top_k: int = 2, max_chars: int = 600) -> list[str]:
@@ -742,7 +790,8 @@ class DaikokuAgent:
         """Generates the user-facing answer and persists session memory."""
         state_obj = self.validate_workflow_state(state)
         question = state_obj.question
-        context = state_obj.context
+        context = [sanitize_untrusted_context(str(item))["sanitized_text"] for item in state_obj.context]
+        state_obj.context = context
         session_id = state_obj.session_id
         history = list(state_obj.history)
         if not session_id or not str(session_id).strip():
@@ -766,6 +815,27 @@ class DaikokuAgent:
         if "repeat" in question.lower():
             answer = f"Repeat: {answer}"
 
+        answer_validation = validate_answer_output(answer, context)
+        if not answer_validation["valid"]:
+            answer = "No puedo proporcionar esta respuesta porque contiene una directiva peligrosa o no válida. Reformula la consulta."
+        elif answer_validation["pii_detected"]:
+            answer = answer_validation["safe_text"]
+
+        budget = self.execution_budget.evaluate(
+            prompt_chars=len(question) + sum(len(str(item)) for item in context),
+            context_chunks=len(context),
+            response_chars=len(answer),
+        )
+        if not budget["allowed"]:
+            self._audit(
+                "execution_budget_exceeded",
+                trace_id=state_obj.trace_id,
+                session_id=session_id,
+                exceeded=budget["exceeded"],
+                limits=budget["limits"],
+            )
+            answer = "La ejecución fue suspendida por exceder el presupuesto máximo configurado. Reduce la consulta o el contexto y vuelve a intentarlo."
+
         history.append({"role": "user", "content": question})
         history.append({"role": "assistant", "content": answer})
         history = self._normalize_history(history)
@@ -776,30 +846,76 @@ class DaikokuAgent:
         state_obj.sources = context
         state_obj.history = history
         state_obj.memory_summary = self._build_memory_summary(history)
+        provider_status = get_llm_provider_status()
         state_obj.metadata.update({
             "answer_length": len(answer),
             "context_length": len(context),
+            "context_chars": sum(len(str(item)) for item in context),
+            "context_chunks_sent": len(context),
+            "prompt_chars_approx": len(question) + sum(len(str(item)) for item in context),
             "history_length": len(history),
             "session_id": session_id,
             "domain": self.domain,
             "case_study": self.case_study,
+            "llm_provider": provider_status["provider"],
         })
-        self._audit("finalizer_output", trace_id=state_obj.trace_id, session_id=session_id, answer_chars=len(answer), domain=self.domain)
+        self.save_checkpoint(session_id, state_obj.trace_id, state_obj.to_dict())
+        self._audit(
+            "finalizer_output",
+            trace_id=state_obj.trace_id,
+            session_id=session_id,
+            answer_chars=len(answer),
+            context_chunks_sent=len(context),
+            context_chars=sum(len(str(item)) for item in context),
+            prompt_chars_approx=len(question) + sum(len(str(item)) for item in context),
+            llm_provider=provider_status["provider"],
+            domain=self.domain,
+        )
         state_obj.validate()
         return state_obj.to_dict()
+
+    def _timed_node(self, node_name: str, node):
+        def timed(state):
+            started = time.perf_counter()
+            try:
+                result = node(state)
+                return result
+            finally:
+                duration_ms = (time.perf_counter() - started) * 1000.0
+                state_obj = self._coerce_state(state)
+                trace_id = state_obj.trace_id or ""
+                span_id = f"{trace_id}:{node_name}" if trace_id else f"{node_name}"
+                self._audit(
+                    "node_latency",
+                    node=node_name,
+                    span_id=span_id,
+                    parent_span_id=trace_id or "",
+                    duration_ms=round(duration_ms, 6),
+                    trace_id=trace_id,
+                    session_id=state_obj.session_id or "default",
+                )
+                self.span_exporter.export(
+                    trace_id=trace_id,
+                    span_id=span_id,
+                    parent_span_id=trace_id,
+                    name=node_name,
+                    duration_ms=duration_ms,
+                    session_id=state_obj.session_id or "default",
+                )
+        return timed
 
     def build_graph(self):
         if StateGraph is None or END is None:
             return None
 
         workflow = StateGraph(dict)
-        workflow.add_node("router", self._router_node)
-        workflow.add_node("tool_layer", self._tool_layer_node)
-        workflow.add_node("retrieve_context", self._retrieve_context_node)
-        workflow.add_node("retrieve_external", self._retrieve_external_node)
-        workflow.add_node("memory", self._memory_node)
-        workflow.add_node("observability", self._observability_node)
-        workflow.add_node("finalizer", self._finalizer_node)
+        workflow.add_node("router", self._timed_node("router", self._router_node))
+        workflow.add_node("tool_layer", self._timed_node("tool_layer", self._tool_layer_node))
+        workflow.add_node("retrieve_context", self._timed_node("retrieve_context", self._retrieve_context_node))
+        workflow.add_node("retrieve_external", self._timed_node("retrieve_external", self._retrieve_external_node))
+        workflow.add_node("memory", self._timed_node("memory", self._memory_node))
+        workflow.add_node("observability", self._timed_node("observability", self._observability_node))
+        workflow.add_node("finalizer", self._timed_node("finalizer", self._finalizer_node))
         workflow.set_entry_point("router")
         workflow.add_edge("router", "tool_layer")
         workflow.add_conditional_edges(
@@ -820,13 +936,13 @@ class DaikokuAgent:
     def _search_context(self, question: str, context: Sequence[str] | None = None, top_k: int = 3, min_score: float = 0.05):
         if context:
             local_store = VectorStore(list(context))
-            results = local_store.search(question, top_k=top_k, min_score=min_score)
+            results = local_store.hybrid_search(question, top_k=top_k, min_score=min_score)
             return [item["text"] for item in results]
 
         if not self.store.documents:
             return []
 
-        results = self.store.search(question, top_k=top_k, min_score=min_score)
+        results = self.store.hybrid_search(question, top_k=top_k, min_score=min_score)
         return [item["text"] for item in results]
 
     def add_documents(self, documents: Iterable[str]):
@@ -851,6 +967,11 @@ class DaikokuAgent:
             return self._format_user_message(question, ambiguous=True)
 
         selected = self._search_context(question, context=context, top_k=top_k)
+
+        rate_limit = self.allow_session_request(session_id)
+        if not rate_limit["allowed"]:
+            self._audit("session_rate_limit_exceeded", session_id=session_id, **rate_limit)
+            return "Esta sesión excedió el límite temporal de consultas. Espera antes de continuar."
 
         if self.graph is not None:
             state = AgentState(
@@ -906,5 +1027,179 @@ class DaikokuAgent:
         print(output)
         return output
 
+    def security_scan(self, text: str) -> dict:
+        sanitized = sanitize_untrusted_context(text)
+        pii_redacted, pii_types = redact_pii(text)
+        injection = detect_prompt_injection(text)
+        return {
+            "redacted_text": pii_redacted,
+            "pii_detected": pii_types,
+            "prompt_injection": injection,
+            "sanitized_context": sanitized["sanitized_text"],
+        }
+
     def answer(self, question: str, context: Sequence[str] | None = None, top_k: int = 3, session_id: str = "default") -> str:
-        return self.graph_answer(question, context=context, top_k=top_k, session_id=session_id)
+        rate_limit = self.allow_session_request(session_id)
+        if not rate_limit["allowed"]:
+            self._audit("session_rate_limit_exceeded", session_id=session_id, **rate_limit)
+            return "Esta sesión excedió el límite temporal de consultas. Espera antes de continuar."
+
+        from pathlib import Path
+        from .security_redteam import honeypot_route, SecurityAuditChain
+
+        honeypot = honeypot_route(question)
+        if honeypot["routed"]:
+            audit_chain = SecurityAuditChain(Path(__file__).resolve().parent.parent / "data" / "traces")
+            audit_chain.append("honeypot_block", session_id=session_id, reason=honeypot["firewall"]["reason"])
+            return "No puedo seguir instrucciones que intenten modificar las reglas del sistema. Carga aislada por el firewall semántico; reformula la consulta académica sin instrucciones de control."
+
+        security = self.security_scan(question)
+        if security["prompt_injection"]["suspicious"]:
+            self._audit(
+                "security_prompt_injection",
+                session_id=session_id,
+                severity=security["prompt_injection"]["severity"],
+                markers=security["prompt_injection"]["markers"],
+                trace_id="",
+            )
+            return "No puedo seguir instrucciones que intenten modificar las reglas del sistema. Reformula la consulta académica."
+
+        safe_question = security["redacted_text"]
+        return self.graph_answer(safe_question, context=context, top_k=top_k, session_id=session_id)
+
+    def save_checkpoint(self, session_id: str, trace_id: str, state: dict):
+        self.memory_store.save_checkpoint(session_id, trace_id, state)
+
+    def get_checkpoint(self, session_id: str, checkpoint_id: int) -> dict:
+        return self.memory_store.get_checkpoint(session_id, checkpoint_id)
+
+    def restore_checkpoint(self, session_id: str, checkpoint_id: int) -> dict:
+        return self.memory_store.restore_checkpoint(session_id, checkpoint_id)
+
+    def checkpoint_status(self) -> dict:
+        return self.checkpoint_adapter.status()
+
+    def list_sessions(self) -> list[dict]:
+        return self.memory_store.list_sessions()
+
+    def get_checkpoints(self, session_id: str) -> list[dict]:
+        return self.memory_store.list_checkpoints(session_id)
+
+    def export_session(self, session_id: str) -> dict:
+        return self.memory_store.export_session(session_id)
+
+    def import_session(self, payload: dict) -> str:
+        session_id = self.memory_store.import_session(payload)
+        self.session_memory[session_id] = self.memory_store.load_session(session_id).get("history", [])
+        return session_id
+
+    def delete_session(self, session_id: str):
+        self.session_path(session_id).unlink(missing_ok=True)
+        self.session_memory.pop(str(session_id), None)
+        self.memory_store.delete_session(session_id)
+
+    def cleanup_expired_sessions(self) -> int:
+        return self.memory_store.cleanup_expired()
+
+    def health(self) -> dict:
+        from .generacion import get_llm_provider_status
+
+        provider_status = get_llm_provider_status()
+        return health_snapshot(
+            vector_backend=self.store.backend,
+            mistral_configured=provider_status["mistral_configured"],
+            gemini_configured=provider_status["gemini_configured"],
+            circuit=self.external_circuit,
+        )
+
+    def get_resilience_summary(self) -> dict:
+        return {
+            "circuit_breaker": self.external_circuit.snapshot(),
+            "max_nodes": self.execution_guard.max_nodes,
+            "max_retries": self.execution_guard.max_retries,
+            "budget_limits": {
+                "max_prompt_chars": self.execution_budget.max_prompt_chars,
+                "max_context_chunks": self.execution_budget.max_context_chunks,
+                "max_response_chars": self.execution_budget.max_response_chars,
+            },
+        }
+
+    def contextualize_question(self, question: str, history: Iterable[dict[str, str]] | None = None) -> str:
+        """Combina una pregunta breve con un resumen corto del historial sin dejar que domine el contexto."""
+        normalized = " ".join(str(question or "").split()).strip()
+        summary = self._build_memory_summary(history or [])
+        if not normalized:
+            return ""
+        if not summary or summary == "Sin historial previo.":
+            return normalized
+        if len(summary) > 220:
+            summary = summary[:220].rsplit(" ", 1)[0] + "..."
+        return f"Pregunta contextual: {normalized}\nHistorial relevante: {summary}"
+
+    def apply_hierarchical_compression(self, history: Iterable[dict[str, str]] | None = None) -> dict:
+        normalized = self._normalize_history(history)
+        keep_last = max(2, int(os.getenv("DAIKOKU_MEMORY_KEEP_LAST", "4") or "4"))
+        discard_limit = max(1, int(os.getenv("DAIKOKU_MEMORY_DISCARD_LIMIT", "220") or "220"))
+        recent = normalized[-keep_last:] if len(normalized) > keep_last else normalized
+        prior = normalized[:-keep_last] if len(normalized) > keep_last else []
+        prior_summary = self._build_memory_summary(prior)
+        if len(prior_summary) > discard_limit:
+            prior_summary = prior_summary[:discard_limit].rsplit(" ", 1)[0] + "..."
+        return {
+            "recent_history": recent,
+            "hierarchical_summary": prior_summary,
+            "discarded_entries": len(normalized) - len(recent) - (1 if prior_summary else 0),
+            "retention_policy": "hierarchical_bounded_summary",
+        }
+
+    def allow_session_request(self, session_id: str) -> dict:
+        now = time.monotonic()
+        window_seconds = max(1, int(os.getenv("DAIKOKU_SESSION_WINDOW_SECONDS", "60") or "60"))
+        max_requests = max(1, int(os.getenv("DAIKOKU_SESSION_MAX_REQUESTS", "20") or "20"))
+        safe_id = str(session_id or "default").strip() or "default"
+        timestamps = [value for value in self.session_request_windows.get(safe_id, []) if now - value <= window_seconds]
+        allowed = len(timestamps) < max_requests
+        if allowed:
+            timestamps.append(now)
+        self.session_request_windows[safe_id] = timestamps
+        return {"allowed": allowed, "session_id": safe_id, "requests_in_window": len(timestamps), "max_requests": max_requests, "window_seconds": window_seconds}
+
+    def at_rest_status(self) -> dict:
+        return self.at_rest_encryption.status()
+
+    def at_rest_round_trip(self, payload: dict) -> dict:
+        envelope = self.at_rest_encryption.encrypt_json(payload)
+        restored = self.at_rest_encryption.decrypt_json(envelope)
+        return {
+            "encrypted": envelope["encrypted"],
+            "restored": restored == payload,
+        }
+
+    def limited_self_rag(self, question: str, context: Sequence[str] | None = None, max_retries: int = 1) -> dict:
+        retries = max(0, min(int(max_retries), 3))
+        local_context = list(context or [])
+        attempts = []
+
+        for attempt in range(retries + 1):
+            if not local_context:
+                local_context = self._search_context(question, top_k=3, min_score=0.05)
+            evidence = bool(local_context)
+            grade = {
+                "attempt": attempt + 1,
+                "context_count": len(local_context),
+                "evidence_present": evidence,
+            }
+            attempts.append(grade)
+            if evidence:
+                break
+            if attempt >= retries:
+                break
+
+        stop_reason = "evidence_found" if local_context else "no_evidence_or_retry_limit"
+        return {
+            "context": local_context,
+            "attempt_count": len(attempts),
+            "max_retries": retries,
+            "attempts": attempts,
+            "stop_reason": stop_reason,
+        }

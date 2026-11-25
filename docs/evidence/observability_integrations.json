@@ -1,0 +1,27 @@
+{
+  "generated_at_utc": "2026-11-24T23:52:14.948129+00:00",
+  "status": {
+    "local_exporter": {
+      "enabled": false,
+      "transport": "jsonl"
+    },
+    "langsmith": {
+      "enabled": false,
+      "package_required": "langsmith",
+      "benefit": "trazas y metadatos de LangChain/LangGraph",
+      "dependency_external": true
+    },
+    "langfuse": {
+      "enabled": false,
+      "package_required": "langfuse",
+      "benefit": "trazas, prompts y observabilidad LLM",
+      "dependency_external": true
+    }
+  },
+  "recommendations": {
+    "langsmith": "Activar solo si el proyecto migra a trazas LangChain/LangGraph administradas y el beneficio supera la dependencia.",
+    "langfuse": "Evaluar si se necesita dashboard multiusuario, costos y retención centralizada fuera del entorno local.",
+    "local": "Mantener como alternativa gratuita y offline; exportar spans JSONL sin enviar datos externos."
+  },
+  "secrets_exposed": false
+}

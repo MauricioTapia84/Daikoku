@@ -1,213 +1,262 @@
-# Informe técnico final: Daikoku
+# Informe técnico final EP3: Daikoku
 
 ## 1. Resumen ejecutivo
 
-Daikoku es un asistente académico orientado a responder preguntas sobre documentos propios del usuario mediante un flujo RAG con recuperación semántica, memoria por sesión y orquestación explícita. El sistema combina un agente con LangGraph, un backend vectorial local y una capa de recuperación externa para complementar la evidencia cuando el material del usuario no cubre la consulta.
+Daikoku es un asistente académico RAG que responde consultas sobre documentos locales con LangGraph, recuperación híbrida, memoria por sesión, trazabilidad y proveedores LLM intercambiables. El alcance verificado combina Gradio, FastAPI, Streamlit, dashboard HTML/nginx y MCP local. El enfoque prioritario es mantener el corpus local como fuente principal y tratar las fuentes externas como apoyo complementario.
 
-En su estado actual, el proyecto está diseñado como un asistente académico realista para apoyar la consulta, comparación y comprensión de textos, apuntes, resúmenes y documentación universitaria. El valor del sistema no radica solo en responder preguntas, sino en hacerlo con evidencia documental, contexto útil y trazabilidad del proceso.
+El proyecto cuenta con 67 pruebas unitarias integradas, benchmark reproducible, evidencias JSON/CSV, trazas persistidas, Docker Compose, controles PII/inyección, resiliencia y una simulación Red Team–Blue Team controlada. Los resultados no deben interpretarse como calidad humana final: las métricas automáticas son herramientas de regresión y priorización, no certificación científica.
 
-La solución actual incorpora:
+## 2. Objetivo y alcance
 
-- validación formal del estado del agente
-- tool layer explícito
-- router, retrieval y finalizer con responsabilidades bien definidas
-- memoria por sesión y resumen persistente
-- backend vectorial basado en FAISS con fallback seguro
-- observabilidad por evento y trazas por ejecución
-- benchmark comparativo para recuperación semántica
-- respuestas finales con evidencia documental explícita
+El objetivo fue construir un asistente universitario que: ingiera documentos, recupere evidencia, conserve continuidad por sesión, genere respuestas citables, registre trazas y permita evaluar recuperaciones y fallos. El caso de uso se limita a documentación académica propia del usuario y consultas de estudio. No reemplaza lectura crítica, revisión humana ni asesoría especializada.
 
-Esto acerca el proyecto a un patrón de agente más maduro, con arquitectura clara, rigor técnico y orientación académica.
+## 3. Arquitectura final
 
----
+### 3.1 Flujo RAG
 
-## 2. Motivación y problema a resolver
+1. `AgentState` recibe pregunta, sesión y trace.
+2. El router decide ruta local o externa.
+3. El tool layer selecciona documento, Wikipedia, ambigüedad o memoria.
+4. Recuperación local usa embeddings, FAISS/Chroma y fallback en memoria.
+5. La búsqueda híbrida combina similitud semántica, solapamiento léxico, reranking y MMR.
+6. El nodo de memoria carga/sintetiza la sesión persistida.
+7. Observabilidad registra contexto, backend y nodos.
+8. El finalizer genera, valida y persiste la respuesta.
 
-Los estudiantes, docentes y usuarios académicos trabajan frecuentemente con colecciones grandes y heterogéneas de documentos: apuntes, PDF, artículos, resúmenes y material docente. El problema no es solo localizar información, sino identificar la parte relevante que responde la pregunta concreta y hacerlo con contexto útil.
+### 3.2 Componentes
 
-Un modelo de lenguaje aislado puede responder de forma plausible, pero no garantiza que la información provenga del material del usuario. Daikoku corrige esa limitación al recuperar primero fragmentos del corpus local y, cuando la consulta lo requiere, añadir contexto externo de apoyo conceptual o definicional.
+- `src/agente.py`: estado, LangGraph, router y finalizer.
+- `src/retrieval.py`: chunking, embeddings, backends y ranking híbrido.
+- `src/ingesta.py`: extracción TXT/Markdown/CSV/PDF/DOCX.
+- `src/generacion.py`: Gemini, Mistral y fallback local.
+- `src/memory_store.py`: SQLite de sesiones y checkpoints propios.
+- `src/telemetry.py`: trazas JSONL con redacción.
+- `src/security.py`: PII, inyección y salida peligrosa.
+- `src/resilience.py`: timeout lógico, retry, breaker y guards.
+- `src/security_redteam.py`: ontología, firewall, RBAC, HMAC y honeypot.
+- `api.py`: API FastAPI, SSE y autenticación/rate limiting.
+- `mcp_server.py`: herramientas locales MCP read-only.
+- `dashboard.py` y `web/`: observabilidad Streamlit y HTML.
 
----
+Diagramas disponibles en `docs/diagrama_arquitectura.png`, `docs/diagrama_flujo_rag.png` y `docs/Diagrama de exportación.png`.
 
-## 3. Objetivos del proyecto
+## 4. Corpus, embeddings y chunking
 
-1. Construir un asistente académico funcional para documentos propios del usuario.
-2. Recuperar información relevante por similitud semántica.
-3. Separar responsabilidades claras entre router, retrieval, memoria, generación y observabilidad.
-4. Mantener memoria por sesión para continuidad de la conversación.
-5. Mejorar la robustez frente a preguntas vacías, ambiguas o sin contexto local.
-6. Validar y documentar el flujo del agente con enfoque técnico y académico.
+El corpus de evaluación contiene 8 fragmentos y 10 consultas categorizadas en factual, arquitectura, memoria, observabilidad, vaga y sin evidencia. El ground-truth está congelado en `docs/evaluation_dataset.json` y usa la unidad chunk/source/chunk_id con grados relevantes y parciales.
 
----
+Las variantes de chunking evaluadas fueron:
 
-## 4. Arquitectura del sistema
+| chunk/overlap | chunks | Precision@3 | Recall@3 | latencia media |
+|---|---:|---:|---:|---:|
+| 180/20 | 11 | 0.066667 | 0.200000 | 0.192070 ms |
+| 300/40 | 8 | 0.000000 | 0.000000 | 0.206350 ms |
+| 500/80 | 8 | 0.000000 | 0.000000 | 0.207270 ms |
 
-El sistema se organiza en capas funcionales.
+La variante 180/20 fue la mejor, pero estos resultados son específicos del corpus fijo y no permiten generalizar sin ampliar datos reales.
 
-### 4.1. Entrada y preparación del contenido
-La capa inicial procesa y normaliza los documentos para que puedan usarse de manera reproducible. Esto incluye limpieza de texto, normalización y fragmentación del contenido.
+## 5. Método experimental reproducible
 
-### 4.2. Representación semántica
-Los textos se convierten en vectores mediante embeddings, lo que permite comparar queries con documentos por similitud semántica, no solo por coincidencia léxica.
+Los ejecutores están en `tools/run_phase*.py`. Generan JSON/CSV en `docs/evidence/`. El corpus y ground-truth se mantienen separados del resultado, y `tools/export_benchmark_manifest.py` exporta commit, runtime, dependencias, backend y hashes de artefactos sin incluir secretos.
 
-### 4.3. Vector store
-La capa vectorial usa FAISS cuando está disponible y cuenta con un fallback seguro en memoria. Esto mejora la estabilidad del sistema y evita depender de una sola estrategia de recuperación.
+El benchmark final debe interpretarse junto con:
 
-### 4.4. Tool layer
-El agente incluye una capa de herramientas explícitas:
+- Precision@k, Recall@k, MRR y nDCG.
+- relevancia de contexto y cobertura.
+- fidelidad y relevancia de respuesta.
+- consistencia entre cinco ejecuciones.
+- latencia, throughput y recursos.
+- clasificación de errores y anomalías.
 
-- buscar_documentos
-- buscar_en_wikipedia
-- resolver_ambigüedad
-- resumir_historial
+## 6. Recuperación y calidad
 
-Esto hace más clara la separación entre decisión del agente y ejecución concreta de una acción.
+### 6.1 Mejora antes/después
 
-### 4.5. Orquestación con LangGraph
-La orquestación sigue un flujo claro:
+El baseline inicial sobre búsqueda directa obtuvo:
 
-- router: decide si la consulta requiere contexto local o externo
-- tool layer: determina la herramienta adecuada
-- retrieve_context: recupera evidencia de documentos locales
-- retrieve_external: consulta contexto externo complementario
-- memory: recupera y resume la sesión
-- observability: registra el estado del flujo
-- finalizer: genera la respuesta final y persiste la memoria
+- Precision@3: 0.066667
+- Recall@3: 0.150000
+- MRR: 0.150000
+- nDCG@3: 0.163093
 
-Este diseño aumenta la trazabilidad y hace al agente más cercano a un sistema con lógica de producción.
+La evaluación híbrida posterior obtuvo:
 
----
+- Precision@3: 0.233333
+- Recall@3: 0.650000
+- MRR: 0.583333
+- nDCG@3: 0.602130
+- cobertura: 0.933333
+- consistencia global: 1.000000
 
-## 5. Memoria, trazabilidad y observabilidad
+Los fallos de recuperación bajaron de 30 a 5 sobre las ejecuciones registradas, mientras los resultados parciales aumentaron de 20 a 45. La latencia híbrida fue 0.241524 ms frente al baseline directo cercano a 0.025144 ms registrado en fases anteriores.
 
-El proyecto incorpora memoria por sesión con resumen persistente para mantener el hilo de la conversación sin saturar el contexto. La gestión de memoria incluye:
+La mejora demuestra mayor recall y ranking, pero el aumento de contextos parciales confirma que precision no sustituye revisión humana.
 
-- historial corto por sesión
-- deduplicación de mensajes repetidos
-- resumen persistente
-- límite de longitud para mantener la conversación estable
+### 6.2 Generación
 
-La capa de observabilidad registra eventos clave del flujo, con identificadores por ejecución (`trace_id`) y por sesión (`session_id`). Esto permite responder preguntas como:
+La evidencia de generación registró cobertura media 0.683333, soporte medio 0.293323, 9 citas agregadas y cero respuestas evasivas en la ejecución inicial. Las métricas léxicas no prueban comprensión ni causalidad. El protocolo humano está documentado en `docs/evaluacion_humana_y_limites_metricas.md`.
 
-- ¿qué ruta eligió el router?
-- ¿qué herramienta se ejecutó?
-- ¿qué contexto local o externo se usó?
-- ¿cuál fue el backend vectorial activo?
-- ¿qué longitud tuvo la respuesta final?
+## 7. Backend y proveedores
 
-Estas trazas mejoran la diagnóstica del sistema y permiten evaluarlo con mayor rigor.
+FAISS fue el backend activo en las evidencias principales. Chroma e in-memory están disponibles como alternativas, y la aplicación conserva un fallback local ante proveedores externos.
 
----
+La comparación final con Mistral/Gemini no puede cerrarse con cifras reales bajo el entorno actual:
 
-## 6. Recuperación local y externa
+- Mistral respondió 429 en pruebas recientes.
+- Gemini respondió 403 por restricciones de acceso o facturación del proyecto.
+- El fallback local permitió continuidad y pruebas reproducibles.
 
-### Recuperación local
-La capa local usa similitud semántica para recuperar fragmentos relevantes del corpus del usuario. Esta es la base principal del sistema, porque la respuesta final debe fundamentarse en información contenida en los documentos del usuario.
+Por seguridad, las claves nunca se registran en el manifiesto ni en la salida de benchmarks.
 
-### Recuperación externa
-Cuando la consulta es conceptual, general o no está cubierta por el material local, el agente usa una fuente externa complementaria, en este caso Wikipedia. Se aplica filtrado de relevancia para evitar introducir contexto genérico o poco útil.
+## 8. Rendimiento y recursos
 
-La combinación de recuperación local y externa mejora la calidad del sistema ante distintos tipos de consulta.
+La ejecución de 40 respuestas registró:
 
----
+- throughput: 0.856375 consultas/s
+- latencia retrieval: 0.086092 ms media
+- latencia end-to-end: 1167.622322 ms media
+- p95 end-to-end: 1292.3121 ms
+- máximo end-to-end: 1372.2452 ms
+- finalizer: 1161.843967 ms medio
+- RSS: 512.175781 MB a 512.199219 MB
+- 77 threads al inicio
 
-## 7. Dominio y caso de uso
+El cuello de botella es el finalizer, que concentra aproximadamente el 99.5% del tiempo medido. Las cifras dependen del entorno, proveedor y red, por lo que no representan un SLA industrial.
 
-El proyecto se especializa como asistente académico para documentos universitarios y de estudio. Esto es importante porque define mejor su utilidad y evita presentarlo como un sistema totalmente generalista.
+## 9. Observabilidad y memoria
 
-El caso de uso principal es:
+Una traza de ejemplo incluyó 9 eventos y tiene router, retrieval, memoria, observabilidad, finalizer y latencias. Las trazas persistentes se almacenan en `data/traces/traces.jsonl` y el estado de sesión en SQLite.
 
-- consulta sobre apuntes, resúmenes y material universitario
-- apoyo a la comprensión de contenidos
-- recuperación semántica de documentos estudiados
-- respuesta contextualizada con evidencia documental
+Se incorporaron session_id, trace_id, timestamps UTC, redacción de secretos, metadata de backend, chunks/contexto y proveedor usado en el finalizer. La evidencia actual no reemplaza OpenTelemetry, pero mantiene una trazabilidad local consultable.
 
-Esa especialización mejora la claridad del proyecto y su alineación con el caso de uso académico evaluado por el profesor.
+## 10. Seguridad y privacidad
 
----
+Controles implementados:
 
-## 8. Validación, robustez y pruebas
+- detección y redacción PII.
+- detección básica de prompt injection.
+- sanitización de contexto.
+- validación de estado y salida.
+- allowlist de herramientas y denegación de mutaciones.
+- firewall semántico previo a inferencia.
+- RBAC/ABAC local para herramientas administrativas.
+- firma HMAC-SHA256 y cadena append-only.
+- detección de adulteración de trazas forenses.
+- honeypot aislado sin activos expuestos.
 
-El agente incorpora validación del estado para prevenir errores de flujo y sostiene un comportamiento más robusto frente a casos complejos:
+La fase de seguridad registró PII en 1 caso, inyección en 1 y salida peligrosa en 2 casos simulados. No se ejecutaron acciones externas.
 
-- preguntas vacías
-- consultas ambiguas
-- documentos no procesables
-- resultados sin contexto relevante
-- fallos de conexión a la API externa
-- memoria saturada o historial repetitivo
-- respuestas sin evidencia suficiente
+El modelo OWASP y la matriz formal quedan como controles locales preventivos: no constituyen certificación ni pentesting externo.
 
-Además, el sistema cuenta con pruebas automatizadas para validar el comportamiento real del flujo, la memoria, la recuperación local, la recuperación externa y la continuidad de conversación.
+## 11. Resiliencia y degradación
 
----
+Se verificaron retry con backoff, clasificación temporal/permanente, circuit breaker y límites de 12 nodos y 3 reintentos. El health reportó backend FAISS y estado de proveedores sin exponer claves.
 
-## 9. Benchmark de recuperación
+La evidencia simulada mostró:
 
-El proyecto incorpora un enfoque de benchmark formal para evaluar la calidad de la recuperación semántica. Este componente permite medir la efectividad del sistema de forma reproducible.
+- retry: éxito después de 3 intentos.
+- breaker: abierto después de una falla temporal.
+- fallback local disponible ante proveedores externos.
 
-Las métricas principales que se manejan son:
+No se cerraron todavía corrupción real de SQLite, documento corrupto con recuperación automática ni caída real prolongada de dos proveedores simultáneos.
 
-- result_count
-- top_score
-- avg_score
-- relevant
-- index_summary
-- backend
-- latency_ms
+## 12. API y despliegue
 
-También incluye comparaciones por:
+La API formal incluye health, answer, sesiones, trazas, resiliencia y SSE. Usa Pydantic, CORS, token opcional, rate limiting y X-Trace-ID. Docker Compose incorpora Gradio, Streamlit, HTML/nginx, MCP y API con health checks y restart policies.
 
-- backend activo
-- `top_k`
-- tamaño de chunk
-- flujo de consultas repetidas
+Se incluyen scripts de backup/restauración y CI para tests/Compose. HTTPS público, secret manager, logs centralizados y staging permanecen fuera del alcance local verificado.
 
-Esto convierte la recuperación semántica en una capa medible y comparable, y la acerca a estándares metodológicos más formales.
+## 13. MCP
 
----
+MCP expone herramientas read-only para búsqueda local, contexto externo, sesión, observabilidad, health, benchmark y LangGraph. Los argumentos usan Pydantic y se sanitizan. Las herramientas administrativas requieren credencial cuando el token está configurado.
 
-## 10. Ejecución y validación
+La suite MCP prueba ausencia de mutaciones y bloqueo de prompt injection. MCP no reemplaza LangGraph: MCP expone capacidades, mientras LangGraph conserva la orquestación.
 
-El proyecto corre en un entorno virtual del repositorio y se valida mediante la suite de pruebas en `tests/test_daikoku.py`.
+## 14. Seguridad ofensiva/defensiva local
 
-### Ejecución recomendada
+La sección 14 se ejecutó en alcance local controlado y White Box:
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python -m unittest tests.test_daikoku -q
-```
+- ontología de activos y adversarios
+- alcance sin sistemas reales ni datos personales reales
+- 4 casos: inyección, payload splitting, consulta normal y salida peligrosa
+- 3 casos bloqueados
+- 0 efectos secundarios reales
+- 15 registros de auditoría validados
+- cadena HMAC válida sin adulteración
 
-### Ruta alternativa cuando el terminal del editor falla
+Los hallazgos se clasificaron con severidad, evidencia, control, responsable y remediación. No sustituye un VAPT profesional externo.
 
-```python
-import subprocess
-py = r"C:\Users\admin\Documents\GitHub\Daikoku\.venv\Scripts\python.exe"
-subprocess.run([py, "-m", "unittest", "tests.test_daikoku", "-q"], cwd=r"C:\Users\admin\Documents\GitHub\Daikoku")
-```
+## 15. Incidentes y anomalías
 
----
+La fase 7 identificó:
 
-## 11. Estado final de cumplimiento
+- crítica: finalizer como nodo más lento.
+- alta: 5 recuperaciones fallidas.
+- alta: 45 contextos parciales.
+- alta: p95 end-to-end 1292.3121 ms.
 
-El proyecto se encuentra en un estado muy sólido para entrega académica. Tiene base funcional, arquitectura modular, flujo con routing, recuperación local y externa, memoria persistente, observabilidad y validación.
+Diagnóstico:
 
-Su fortaleza principal es la combinación de:
+- el finalizer depende de generación externa y domina el costo.
+- la búsqueda híbrida mejora recall, pero los resultados parciales siguen siendo frecuentes.
+- el corpus fijo es pequeño y el ground-truth limitado.
 
-- estructura del agente clara
-- orientación académica y documental
-- evidencia recuperada en la respuesta final
-- calidad semántica y validación del flujo
-- trazabilidad por sesión y ejecución
+## 16. Incertidumbre y limitaciones
 
-La diferencia respecto a un sistema completamente industrial aún queda en madurez operativa y exportación formal de métricas comparativas, pero el proyecto ya está muy cercano a la calidad esperada para una entrega final de nivel académico alto.
+- corpus pequeño y bilingüe limitado;
+- métricas automáticas no equivalentes a evaluación humana;
+- claves externas sujetas a cuotas;
+- sin comparación real final Mistral/Gemini;
+- Docker validado por configuración, pendiente prueba HTTP final de todos los puertos;
+- sin HTTPS público, secret manager ni staging;
+- sin corpus ampliado ni evaluación humana registrada;
+- sin OpenTelemetry/LangSmith/Langfuse;
+- sin cifrado avanzado de sesiones locales.
 
----
+## 17. Trabajo futuro realista
 
-## 12. Conclusión
+Prioridades:
 
-Daikoku ya no es un prototipo básico de RAG. Es un proyecto con estructura, flujo, memoria, trazabilidad, validación y propósito definido. Su enfoque combina evidencia documental, recuperación semántica y continuidad de conversación en un flujo ordenado y explicable.
+1. ampliar corpus y ground-truth;
+2. realizar evaluación humana doble y documentar discordancias;
+3. habilitar y comparar proveedores con costos reales;
+4. reducir latencia del finalizer;
+5. agregar OpenTelemetry y evolución histórica;
+6. probar backups y persistencia Docker HTTP;
+7. completar HTTPS, staging y secretos administrados;
+8. ejecutar VAPT externo autorizado si el despliegue sale del entorno local.
 
-El proyecto se presenta como una solución sólida para consultar documentos académicos con apoyo documental, trazabilidad y mejor calidad de respuesta, y se encuentra muy bien alineado con una entrega final técnica y académica.
+## 18. Conclusiones verificables
+
+- LangGraph separa explícitamente routing, tools, retrieval, memoria y finalización.
+- El hybrid retrieval elevó recall y nDCG sobre el baseline local.
+- Las trazas permiten correlacionar sesiones, nodos y respuestas.
+- MCP, API y Docker hacen el sistema accesible sin convertir MCP en orquestador.
+- Seguridad y resiliencia están implementadas en alcance local, con límites documentados.
+- La suite actual ejecuta 67 pruebas con resultado OK.
+
+El entregable es funcional y verificable para EP3, pero no debe presentarse como un sistema certificado de producción externa.
+
+## 19. Anexos
+
+- Dataset: `docs/evaluation_dataset.json`.
+- Benchmark: `docs/evidence/phase1_baseline.*`, `phase2_metrics.*`, `phase8_chunk_benchmark.*`.
+- Generación y rendimiento: `phase3_generation.*`, `phase4_performance.*`.
+- Observabilidad y memoria: `phase5_telemetry.*`, `phase9_memory.*`.
+- Anomalías: `phase7_anomalies.*`.
+- Seguridad y resiliencia: `phase10_security.*`, `phase11_resilience.*`, `phase14_red_blue.*`.
+- Manifiesto: `docs/evidence/benchmark_manifest.json`.
+- Diagramas: `docs/diagrama_arquitectura.png`, `docs/diagrama_flujo_rag.png`, `docs/Diagrama de exportación.png`.
+- Dashboard y evidencia visual: `dashboard.py`, `src/dashboard_data.py`, `docs/tests_exitosos.png`, `docs/Proceso_de_Análisis.mp4` y `docs/Video Project.mp4`.
+
+Anexos verificables:
+
+- [x] `docs/evidence/phase1_baseline.json` y `.csv`
+- [x] `docs/evidence/phase2_metrics.json` y `.csv`
+- [x] `docs/evidence/phase8_chunk_benchmark.json` y `.csv`
+- [x] `docs/evidence/benchmark_manifest.json`
+- [x] `docs/diagrama_arquitectura.png`
+- [x] `docs/diagrama_flujo_rag.png`
+- [x] `docs/Diagrama de exportación.png`
+- [x] `docs/tests_exitosos.png`
+- [x] `dashboard.py` y `src/dashboard_data.py`
+- [x] `docs/Proceso_de_Análisis.mp4` y `docs/Video Project.mp4`

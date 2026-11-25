@@ -1,0 +1,56 @@
+{
+  "generated_at_utc": "2026-11-24T20:14:50.320526+00:00",
+  "health": {
+    "timestamp_utc": "2026-11-24T20:14:49.566106+00:00",
+    "status": "ok",
+    "vector_backend": "faiss",
+    "mistral_configured": true,
+    "gemini_configured": true,
+    "circuit_breaker": {
+      "failure_count": 0,
+      "open": false,
+      "recovery_remaining_seconds": 0.0
+    }
+  },
+  "retry_result": {
+    "ok": true,
+    "value": "success",
+    "attempts": 3,
+    "error_category": "none"
+  },
+  "circuit_breaker": {
+    "failure_count": 1,
+    "open": true,
+    "recovery_remaining_seconds": 30.0
+  },
+  "execution_guard": {
+    "max_nodes": 12,
+    "max_retries": 3
+  },
+  "controls": [
+    {
+      "control": "retry_with_backoff",
+      "ok": true,
+      "attempts": 3,
+      "detail": "none"
+    },
+    {
+      "control": "circuit_breaker",
+      "ok": false,
+      "attempts": 3,
+      "detail": "transient"
+    },
+    {
+      "control": "max_nodes",
+      "ok": true,
+      "attempts": 11,
+      "detail": "12"
+    },
+    {
+      "control": "max_retries",
+      "ok": true,
+      "attempts": 2,
+      "detail": "3"
+    }
+  ]
+}

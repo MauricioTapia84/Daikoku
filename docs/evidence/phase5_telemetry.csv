@@ -1,0 +1,2 @@
+trace_id,record_count,has_node_latency,has_finalizer,event_names
+phase5_evidence_session-20261124174240693080,9,True,True,router_decision | node_latency | local_retrieval | node_latency | node_latency | observability | node_latency | finalizer_output | node_latency

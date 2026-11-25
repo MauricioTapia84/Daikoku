@@ -1,0 +1,46 @@
+{
+  "summary": {
+    "generated_at_utc": "2026-11-24T19:10:16.503276+00:00",
+    "finding_count": 4,
+    "critical_count": 1,
+    "high_count": 3,
+    "medium_count": 0,
+    "low_count": 0,
+    "source_evidence": [
+      "docs/evidence/phase2_metrics.json",
+      "docs/evidence/phase4_performance.json",
+      "docs/evidence/phase5_telemetry.json"
+    ]
+  },
+  "findings": [
+    {
+      "category": "bottleneck",
+      "severity": "critical",
+      "anomaly": "slowest_graph_node",
+      "node": "finalizer",
+      "value_ms": 1161.843967,
+      "recommendation": "Optimizar o separar el nodo 'finalizer' y registrar su dependencia externa."
+    },
+    {
+      "category": "retrieval",
+      "severity": "high",
+      "anomaly": "retrieval_miss",
+      "count": 5,
+      "recommendation": "Implementar búsqueda híbrida, reranking y ampliación del corpus de prueba."
+    },
+    {
+      "category": "retrieval",
+      "severity": "high",
+      "anomaly": "partial_context",
+      "count": 45,
+      "recommendation": "Aumentar precisión del chunking, metadata y grader de evidencia suficiente."
+    },
+    {
+      "category": "performance",
+      "severity": "high",
+      "anomaly": "high_end_to_end_p95",
+      "value_ms": 1292.3121,
+      "recommendation": "Medir duración del proveedor externo y optimizar prompt/contexto o activar timeout/fallback rápido."
+    }
+  ]
+}

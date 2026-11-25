@@ -1,0 +1,70 @@
+{
+  "generated_at_utc": "2026-11-25T00:25:36.694851+00:00",
+  "format": "Daikoku SBOM-lite",
+  "requirements_sha256": "a6844cd3123c274961d55f60fd7f7e7f4e8f5f53c7d6587113cc3d512ae914ac",
+  "declared_dependencies": [
+    "markitdown",
+    "pypdf",
+    "sentence-transformers",
+    "faiss-cpu",
+    "chromadb",
+    "gradio",
+    "mistralai",
+    "requests",
+    "langchain",
+    "langchain-openai",
+    "langchain-core",
+    "langgraph",
+    "google-genai",
+    "psutil",
+    "streamlit",
+    "mcp",
+    "fastapi",
+    "uvicorn[standard]",
+    "cryptography"
+  ],
+  "artifacts": {
+    "Dockerfile": {
+      "exists": true,
+      "sha256": "1813fa4a1fad41633bd91ad119b385bda7c31fd1a38e4e4969a74f7b1a04f6c7"
+    },
+    "docker-compose.yml": {
+      "exists": true,
+      "sha256": "35e608f7bec0c81bd450d9c28d289243297b5e163ac3ad45e01e3d60269d04ff"
+    },
+    "api.py": {
+      "exists": true,
+      "sha256": "330a203435db2fb52168d897df6064d4589fe6e123b5833f96b27829b0084134"
+    },
+    "main.py": {
+      "exists": true,
+      "sha256": "dff29499dc9c049db36e92fb3ed422d522e755da52a3b326810b53622c5625ce"
+    },
+    "mcp_server.py": {
+      "exists": true,
+      "sha256": "bdf98889928d4c1196c7e6b9e03dcf8758a2ae4cac0b600a569766b3c1ca8c97"
+    },
+    "src/agente.py": {
+      "exists": true,
+      "sha256": "6376b243f038fd316a37ef74163c27474322637e4076b2e6d8ced59013014577"
+    },
+    "src/memory_store.py": {
+      "exists": true,
+      "sha256": "739c09d84224023f493d60d42eae60bab751b4217b475ed82cf92838271841c0"
+    },
+    "src/security.py": {
+      "exists": true,
+      "sha256": "26356ffb9c03fa88e7007a61ee4d9a483e312fcd2ecf17b5e5f0edaa5b841006"
+    },
+    "src/resilience.py": {
+      "exists": true,
+      "sha256": "a2738fe8b5f432ae87937f01c62010c7a1a6e4f50b19a7af21ff7d4752724bba"
+    }
+  },
+  "git_dirty": true,
+  "git_status_present": true,
+  "limitations": [
+    "No consulta CVE online ni firma de artefactos.",
+    "Verificar procedencia con pip audit/SBOM de generación antes de producción."
+  ]
+}
