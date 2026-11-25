@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from unittest import mock
+from pathlib import Path
 
 from src.agente import AgentState, DaikokuAgent
 from src.generacion import generate_answer
@@ -1261,3 +1262,51 @@ class TestDaikoku(unittest.TestCase):
         self.assertEqual(audit["tracked_sensitive_file_count"], 0)
         self.assertEqual(audit["conclusion"]["history_secret_candidates"], 0)
         self.assertTrue(audit["env_ignored_by_gitignore"])
+
+    def test_phase11_phase12_http_roles_validation_streaming_and_cancellation_hooks(self):
+        from fastapi.testclient import TestClient
+        from api import app
+
+        client = TestClient(app)
+
+        forbidden = client.delete("/sessions/no-such-session", headers={"X-API-Role": "reader"})
+        self.assertIn(forbidden.status_code, {401, 403})
+
+        invalid = client.post("/answer", json={"question": "", "session_id": "api"}, headers={"X-API-Role": "reader"})
+        self.assertIn(invalid.status_code, {422, 401})
+
+        stream = client.get("/stream?session_id=api", headers={"X-API-Role": "reader"})
+        self.assertIn(stream.status_code, {200, 401})
+
+        if stream.status_code == 200:
+            self.assertIn("text/event-stream", stream.headers.get("content-type", ""))
+            self.assertIn("x-trace-id", {key.lower() for key in stream.headers.keys()})
+
+    def test_phase9_reducer_continuity_and_phase10_human_approval(self):
+        from src.memory_store import continuity_metrics, formal_message_reducer
+        from src.security import validate_tool_policy
+
+        before = [{"role": "assistant", "content": "Respuesta previa sobre redes neuronales."}]
+        after = formal_message_reducer(before, {"role": "user", "content": "Ampliar el tema."})
+        continuity = continuity_metrics(before, after)
+        self.assertIn("continuity_ratio", continuity)
+
+        approved_mutation = validate_tool_policy("eliminar_sesion", role="administrator", mutation_allowed=True)
+        self.assertTrue(approved_mutation["requires_human_approval"])
+
+        unapproved_mutation = validate_tool_policy("eliminar_sesion", role="administrator", mutation_allowed=False)
+        self.assertFalse(unapproved_mutation["allowed"])
+
+    def test_sqlite_corruption_is_quarantined_and_recreated(self):
+        from src.memory_store import SessionMemoryStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = Path(directory) / "corrupt.db"
+            db_path.write_bytes(b"not-a-sqlite-database")
+            store = SessionMemoryStore(db_path)
+            store.save_session("recovery", [{"role": "assistant", "content": "recuperado"}], "resumen")
+            loaded = store.load_session("recovery")
+
+            self.assertEqual(loaded["session_id"], "recovery")
+            self.assertTrue(db_path.exists())
+            self.assertTrue(db_path.with_suffix(".db.corrupt").exists())

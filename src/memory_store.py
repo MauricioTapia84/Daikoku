@@ -6,6 +6,34 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 
+def formal_message_reducer(history: Iterable[dict], incoming: dict) -> list[dict]:
+    result = [dict(item) for item in history if isinstance(item, dict)]
+    if isinstance(incoming, dict) and incoming.get("role") and incoming.get("content"):
+        result.append({"role": str(incoming["role"]), "content": str(incoming["content"])})
+    deduplicated = []
+    seen = set()
+    for item in result:
+        key = (str(item.get("role", "")), str(item.get("content", "")))
+        if key not in seen:
+            seen.add(key)
+            deduplicated.append(item)
+    return deduplicated[-20:]
+
+
+def continuity_metrics(before_history: Iterable[dict], after_history: Iterable[dict]) -> dict:
+    before = [dict(item) for item in before_history if isinstance(item, dict)]
+    after = [dict(item) for item in after_history if isinstance(item, dict)]
+    overlap = sum(1 for item in after if item in before)
+    ratio = overlap / len(after) if after else 1.0
+    return {
+        "before_entries": len(before),
+        "after_entries": len(after),
+        "retained_entries": overlap,
+        "continuity_ratio": round(ratio, 6),
+        "classification": "improved" if ratio >= 0.5 else "degraded_or_replaced",
+    }
+
+
 class SessionMemoryStore:
     def __init__(self, db_path: str | Path, ttl_days: int = 30):
         self.db_path = Path(db_path)
@@ -27,26 +55,54 @@ class SessionMemoryStore:
             connection.close()
 
     def _initialize(self):
-        with self._connect() as connection:
-            connection.execute("""
-                CREATE TABLE IF NOT EXISTS sessions (
-                    session_id TEXT PRIMARY KEY,
-                    history_json TEXT NOT NULL,
-                    memory_summary TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL,
-                    expires_at TEXT NOT NULL
-                )
-            """)
-            connection.execute("""
-                CREATE TABLE IF NOT EXISTS check_points (
-                    checkpoint_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    session_id TEXT NOT NULL,
-                    trace_id TEXT,
-                    state_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                )
-            """)
+        try:
+            with self._connect() as connection:
+                quick_check = str(connection.execute("PRAGMA quick_check").fetchone()[0])
+                if quick_check != "ok":
+                    raise sqlite3.DatabaseError("SQLite quick_check failed")
+                connection.execute("""
+                    CREATE TABLE IF NOT EXISTS sessions (
+                        session_id TEXT PRIMARY KEY,
+                        history_json TEXT NOT NULL,
+                        memory_summary TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        expires_at TEXT NOT NULL
+                    )
+                """)
+                connection.execute("""
+                    CREATE TABLE IF NOT EXISTS check_points (
+                        checkpoint_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        session_id TEXT NOT NULL,
+                        trace_id TEXT,
+                        state_json TEXT NOT NULL,
+                        created_at TEXT NOT NULL
+                    )
+                """)
+        except sqlite3.DatabaseError:
+            quarantine = self.db_path.with_suffix(self.db_path.suffix + ".corrupt")
+            if self.db_path.exists():
+                self.db_path.replace(quarantine)
+            with self._connect() as connection:
+                connection.execute("""
+                    CREATE TABLE IF NOT EXISTS sessions (
+                        session_id TEXT PRIMARY KEY,
+                        history_json TEXT NOT NULL,
+                        memory_summary TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        expires_at TEXT NOT NULL
+                    )
+                """)
+                connection.execute("""
+                    CREATE TABLE IF NOT EXISTS check_points (
+                        checkpoint_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        session_id TEXT NOT NULL,
+                        trace_id TEXT,
+                        state_json TEXT NOT NULL,
+                        created_at TEXT NOT NULL
+                    )
+                """)
 
     def save_session(self, session_id: str, history: Iterable[dict], memory_summary: str = ""):
         now = datetime.now(UTC)

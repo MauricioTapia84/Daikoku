@@ -25,9 +25,15 @@ dist/
 .DS_Store
 Thumbs.db
 
-# Local environment files
+# Local and deployment environment files
 .env
 .env.*
+.env.production
+.env.staging
+deploy/certs/
+*.pem
+*.key
+*.crt
 
 # Test / coverage output
 .pytest_cache/
@@ -64,5 +70,3 @@ docs/pauta/
 
 # Optional: keep project docs tracked
 # docs/
-
-.env

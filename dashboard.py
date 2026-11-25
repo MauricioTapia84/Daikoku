@@ -90,6 +90,7 @@ else:
 
 st.divider()
 st.subheader("Evidencia disponible")
+anomalies = data.get("anomalies", {})
 evidence_rows = [
     {"Fase": "1–2", "Artefacto": "Calidad y ground-truth", "Estado": "Disponible" if quality else "Pendiente"},
     {"Fase": "3", "Artefacto": "Generación y citas", "Estado": "Disponible" if generation else "Pendiente"},
@@ -98,3 +99,51 @@ evidence_rows = [
     {"Fase": "7", "Artefacto": "Anomalías", "Estado": "Disponible" if anomalies else "Pendiente"},
 ]
 st.dataframe(evidence_rows, use_container_width=True)
+
+# Controles operativos y filtros reproducibles
+st.sidebar.header("Filtros operativos")
+provider_status = "local/fallback"
+if telemetry:
+    provider_status = telemetry.get("provider", "local/fallback")
+
+session_ids = sorted({str(session_id) for session_id in (telemetry.get("sessions", {}) if isinstance(telemetry, dict) else {})})
+selected_session = st.sidebar.selectbox("Sesión", ["Todas"] + session_ids) if session_ids else "Todas"
+trace_ids = sorted(str(trace_id) for trace_id in telemetry.get("trace_complete", {}).keys() if trace_id)
+selected_trace = st.sidebar.selectbox("Trace", ["Todos"] + trace_ids) if trace_ids else "Todos"
+
+st.sidebar.caption("Ruta")
+route_filter = st.sidebar.multiselect("Ruta", ["local", "externa", "mixta"], default=[])
+result_filter = st.sidebar.multiselect("Resultado", ["con evidencia", "parcial", "sin evidencia"], default=[])
+
+st.sidebar.subheader("Estado de proveedores")
+st.sidebar.caption("Gemini: configuración privada · Wikipedia: servicio complementario")
+st.sidebar.metric("Proveedor activo", str(data.get("provider", "local/fallback")))
+
+phase2_runs = data["quality"].get("runs", [])
+if phase2_runs:
+    st.subheader("Evolución temporal por ejecución")
+    evolution_rows = []
+    for run in sorted({int(row.get("run", 0)) for row in phase2_runs}):
+        run_rows = [row for row in phase2_runs if int(row.get("run", 0)) == run]
+        if not run_rows:
+            continue
+        evolution_rows.append({
+            "run": run,
+            "precision": sum(float(row.get("precision_at_3", 0)) for row in run_rows) / len(run_rows),
+            "recall": sum(float(row.get("recall_at_3", 0)) for row in run_rows) / len(run_rows),
+            "latencia_ms": sum(float(row.get("latency_ms", 0)) for row in run_rows) / len(run_rows),
+        })
+    st.line_chart(evolution_rows, x="run", y=["precision", "recall", "latencia_ms"], height=300)
+else:
+    st.info("No hay ejecuciones repetidas disponibles para evolución temporal.")
+
+st.subheader("Contexto y respuesta")
+phase4_executions = data["performance"].get("executions", [])
+if phase4_executions:
+    avg_context = sum(int(row.get("retrieved_count", 0)) for row in phase4_executions) / len(phase4_executions)
+    avg_answer = sum(int(row.get("answer_length", 0)) for row in phase4_executions) / len(phase4_executions)
+    c_context, c_answer = st.columns(2)
+    c_context.metric("Chunks recuperados promedio", f"{avg_context:.2f}")
+    c_answer.metric("Respuesta promedio (caracteres)", f"{avg_answer:.0f}")
+else:
+    st.info("No hay métricas de contexto/respuesta disponibles.")

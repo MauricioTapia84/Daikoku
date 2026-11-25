@@ -1,0 +1,41 @@
+{
+  "generated_at_utc": "2026-11-25T03:54:12.931653+00:00",
+  "captures": [
+    {
+      "name": "gradio_7860",
+      "url": "http://127.0.0.1:7860/",
+      "status": 200,
+      "capture": "docs\\evidence\\capturas\\gradio_7860.png"
+    },
+    {
+      "name": "api_8000",
+      "url": "http://127.0.0.1:8000/docs",
+      "status": 200,
+      "capture": "docs\\evidence\\capturas\\api_8000.png"
+    },
+    {
+      "name": "streamlit_8501",
+      "url": "http://127.0.0.1:8501",
+      "status": 200,
+      "capture": "docs\\evidence\\capturas\\streamlit_8501.png"
+    },
+    {
+      "name": "web_8080_desktop",
+      "url": "http://127.0.0.1:8080/dashboard.html",
+      "status": 200,
+      "capture": "docs\\evidence\\capturas\\web_8080_desktop.png"
+    },
+    {
+      "name": "web_8080_mobile",
+      "url": "http://127.0.0.1:8080/dashboard.html",
+      "status": 200,
+      "capture": "docs\\evidence\\capturas\\web_8080_mobile.png"
+    }
+  ],
+  "cdn_blocked": {
+    "name": "web_8080_cdn_blocked",
+    "status": 200,
+    "fallback_visible": true,
+    "capture": "docs\\evidence\\capturas\\web_8080_cdn_blocked.png"
+  }
+}

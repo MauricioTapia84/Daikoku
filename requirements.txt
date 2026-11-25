@@ -1,5 +1,6 @@
 markitdown
 pypdf
+torch --index-url https://download.pytorch.org/whl/cpu
 sentence-transformers
 faiss-cpu
 chromadb
@@ -13,7 +14,7 @@ langgraph
 google-genai
 psutil
 streamlit
-mcp
+mcp<2
 fastapi
 uvicorn[standard]
 cryptography

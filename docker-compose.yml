@@ -69,6 +69,17 @@ services:
       - daikoku_traces:/app/data/traces
     command: ["python", "mcp_server.py"]
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; s=socket.socket(); s.close()\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
 
   daikoku-api:
     build:

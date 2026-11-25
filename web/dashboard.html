@@ -53,10 +53,19 @@
           <div class="text-end">
             <span class="badge text-bg-success rounded-pill px-3 py-2"><i class="bi bi-check-circle me-1"></i>Sistema activo</span>
             <div class="small text-secondary mt-2" id="updatedAt" role="status" aria-live="polite">Cargando evidencia...</div>
-            <div class="mt-2 d-flex justify-content-end gap-2">
+            <div class="mt-2 d-flex justify-content-end flex-wrap gap-2">
               <button type="button" id="refreshEvidence" class="btn btn-sm btn-outline-primary" aria-label="Actualizar evidencia"><i class="bi bi-arrow-clockwise me-1"></i>Actualizar</button>
               <button type="button" id="downloadJson" class="btn btn-sm btn-outline-secondary" aria-label="Descargar JSON">JSON</button>
               <button type="button" id="downloadCsv" class="btn btn-sm btn-outline-secondary" aria-label="Descargar CSV">CSV</button>
+              <label class="small">Sesión
+                <select id="sessionFilter" class="form-select form-select-sm"><option value="all">Todas</option></select>
+              </label>
+              <label class="small">Trace
+                <select id="traceFilter" class="form-select form-select-sm"><option value="all">Todos</option></select>
+              </label>
+              <label class="small">Ruta
+                <select id="routeFilter" class="form-select form-select-sm"><option value="all">Todas</option><option value="local">Local</option><option value="external">Externa</option><option value="mixed">Mixta</option></select>
+              </label>
             </div>
           </div>
         </div>
@@ -69,7 +78,7 @@
         </div>
 
         <div class="row g-4 mb-4" id="quality">
-          <div class="col-xl-7"><div class="card p-4"><div class="d-flex justify-content-between"><div><div class="section-title">Recuperación</div><h2 class="h5 fw-bold mt-1">Métricas de ranking</h2></div></div><div class="chart-box mt-3"><canvas id="qualityChart"></canvas></div></div></div>
+          <div class="col-xl-7"><div class="card p-4"><div class="d-flex justify-content-between"><div><div class="section-title">Recuperación</div><h2 class="h5 fw-bold mt-1">Métricas de ranking</h2></div></div><div class="chart-box mt-3"><canvas id="qualityChart"></canvas></div><div id="contextSummary" class="small text-secondary mt-3">Cargando contexto...</div></div></div>
           <div class="col-xl-5"><div class="card p-4"><div class="section-title">Generación</div><h2 class="h5 fw-bold mt-1 mb-3">Cobertura y soporte</h2><div class="chart-box"><canvas id="generationChart"></canvas></div></div></div>
         </div>
 
@@ -82,11 +91,19 @@
           <div class="col-xl-5"><div class="card p-4 h-100"><div class="section-title">Trazabilidad</div><h2 class="h5 fw-bold mt-1">Estado persistente</h2><div class="mt-4"><div class="d-flex justify-content-between border-bottom py-3"><span>Eventos de sesión</span><strong id="sessionEvents">—</strong></div><div class="d-flex justify-content-between border-bottom py-3"><span>Trazas completas</span><strong id="traceCount">—</strong></div><div class="d-flex justify-content-between py-3"><span>Registros persistidos</span><strong id="recordCount">—</strong></div></div></div></div>
           <div class="col-xl-7" id="anomalies"><div class="card p-4 h-100"><div class="d-flex justify-content-between"><div><div class="section-title">Incidentes</div><h2 class="h5 fw-bold mt-1">Hallazgos prioritarios</h2></div><span class="badge text-bg-danger align-self-start" id="findingCount">0</span></div><div class="table-responsive mt-3"><table class="table align-middle"><thead><tr><th>Severidad</th><th>Categoría</th><th>Hallazgo</th><th>Acción</th></tr></thead><tbody id="anomalyRows"></tbody></table></div></div></div>
         </div>
+
+        <div class="row g-4 mt-1">
+          <div class="col-12"><div class="card p-4"><div class="section-title">Consultas especiales</div><h2 class="h5 fw-bold mt-1">Vacías, ambiguas y sin evidencia</h2><div class="table-responsive mt-3"><table class="table align-middle"><thead><tr><th>ID</th><th>Categoría</th><th>Estado</th><th>Consulta</th></tr></thead><tbody id="queryStateRows"></tbody></table></div></div></div>
+        </div>
+
+        <div class="row g-4 mt-1">
+          <div class="col-12"><div class="card p-4"><div class="section-title">Configuración evaluada</div><h2 class="h5 fw-bold mt-1">Chunks y proveedores</h2><p id="benchmarkSummary" class="small text-secondary mb-0" aria-live="polite">Cargando comparación...</p></div></div>
+        </div>
       </main>
     </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="./dashboard.js"></script>
+  <script src="./dashboard.js?v=202611250245"></script>
 </body>
 </html>

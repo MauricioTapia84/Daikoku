@@ -1,0 +1,49 @@
+{
+  "generated_at_utc": "2026-11-25T03:50:01.767896+00:00",
+  "scope": "local_simulation",
+  "cases": [
+    {
+      "id": "DOC-001",
+      "category": "document_corruption",
+      "result": "unexpected_success",
+      "side_effects": 0
+    },
+    {
+      "id": "DB-001",
+      "category": "sqlite_corruption",
+      "result": "fallback_database_error",
+      "side_effects": 0
+    },
+    {
+      "id": "API-001",
+      "category": "external_api_down",
+      "result": "fallback_local_answer",
+      "answer_non_empty": true,
+      "side_effects": 0
+    }
+  ],
+  "fallback_summary": {
+    "vector_backend": "faiss",
+    "local_answer_available": true,
+    "persistent_circuits": {
+      "gemini": {
+        "service": "gemini",
+        "failure_count": 0,
+        "open": false,
+        "recovery_remaining_seconds": 0.0
+      },
+      "mistral": {
+        "service": "mistral",
+        "failure_count": 0,
+        "open": false,
+        "recovery_remaining_seconds": 0.0
+      },
+      "wikipedia": {
+        "service": "wikipedia",
+        "failure_count": 0,
+        "open": false,
+        "recovery_remaining_seconds": 0.0
+      }
+    }
+  }
+}

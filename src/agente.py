@@ -12,7 +12,7 @@ from typing import Any, Iterable, Sequence
 
 import requests
 
-from .memory_store import SessionMemoryStore
+from .memory_store import SessionMemoryStore, formal_message_reducer
 from .resilience import CircuitBreaker, ExecutionGuard, ExecutionBudget, health_snapshot
 from .security import detect_prompt_injection, redact_pii, sanitize_untrusted_context, validate_answer_output, validate_tool_policy
 from .observability_open import LocalSpanExporter
@@ -229,6 +229,14 @@ class DaikokuAgent:
         self.execution_budget = ExecutionBudget()
         self.session_request_windows: dict[str, list[float]] = {}
         self.graph = self.build_graph()
+
+        from .persistent_circuit import PersistentCircuitBreaker
+        persistent_root = telemetry_root
+        self.persistent_circuits = {
+            "gemini": PersistentCircuitBreaker(persistent_root, "gemini"),
+            "mistral": PersistentCircuitBreaker(persistent_root, "mistral"),
+            "wikipedia": PersistentCircuitBreaker(persistent_root, "wikipedia"),
+        }
 
     def _make_trace_id(self, session_id: str = "default") -> str:
         return f"{session_id}-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S%f')}"
@@ -528,7 +536,7 @@ class DaikokuAgent:
 
     def _append_history(self, session_id: str, role: str, content: str):
         history = self.get_session_history(session_id)
-        history.append({"role": role, "content": content})
+        history = formal_message_reducer(history, {"role": role, "content": content})
         history = self._normalize_history(history)
         self.session_memory[session_id] = history
         self._persist_session(session_id, history)
@@ -838,6 +846,8 @@ class DaikokuAgent:
 
         history.append({"role": "user", "content": question})
         history.append({"role": "assistant", "content": answer})
+        history = formal_message_reducer(history, {"role": "user", "content": question})
+        history = formal_message_reducer(history, {"role": "assistant", "content": answer})
         history = self._normalize_history(history)
 
         self.session_memory[session_id] = history
@@ -1121,6 +1131,10 @@ class DaikokuAgent:
                 "max_prompt_chars": self.execution_budget.max_prompt_chars,
                 "max_context_chunks": self.execution_budget.max_context_chunks,
                 "max_response_chars": self.execution_budget.max_response_chars,
+            },
+            "persistent_circuits": {
+                name: breaker.snapshot()
+                for name, breaker in getattr(self, "persistent_circuits", {}).items()
             },
         }
 

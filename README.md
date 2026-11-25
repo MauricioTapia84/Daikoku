@@ -1,5 +1,25 @@
 # Daikoku
 
+## Estado actual verificado
+
+La versión local incluye flujo RAG con LangGraph, memoria SQLite, FastAPI/SSE, MCP read-only, dashboards Streamlit/HTML y despliegue Docker reproducible.
+
+El rebuild final dejó los cinco servicios activos y sanos. Los endpoints HTTP locales fueron verificados: Gradio `7860`, API `8000`, Streamlit `8501` y dashboard HTML `8080`. El dashboard HTML incluye descarga JSON/CSV, filtros, estados vacío/error/loading y fallback sin CDN.
+
+Validación local:
+
+```powershell
+docker compose config --quiet
+docker compose up -d --build
+python -m unittest tests.test_daikoku -q
+```
+
+Resultado principal: 80 pruebas OK. Evidencia: `docs/evidence/capturas/docker_http_evidence.json` y `docs/evidence/capturas/ui_evidence.json`.
+
+Pendientes externos: acceso real exitoso a Gemini/Mistral, revocación confirmada, video final y firma institucional.
+
+---
+
 ## Descripción general
 
 Daikoku es un asistente académico inteligente orientado a responder preguntas sobre documentos propios del usuario, combinando recuperación semántica local, memoria contextual y contexto externo. La idea principal es permitir que un estudiante, investigador o docente consulte material académico sin tener que revisar manualmente todo el contenido de un archivo largo.
@@ -455,6 +475,7 @@ El nodo `finalizer`:
 - combina contexto interno + externo
 - genera la respuesta final
 - agrega la interacción al historial de la sesión
+- persiste la memoria resumida y la traza de ejecución
 
 ---
 
@@ -939,7 +960,7 @@ Entre mejoras futuras destacan:
 
 ## Validación
 
-El proyecto cuenta con pruebas funcionales en:
+El proyecto cuenta con 80 pruebas funcionales en:
 
 - `tests/test_daikoku.py`
 

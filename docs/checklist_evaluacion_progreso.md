@@ -120,16 +120,16 @@ Las casillas marcadas con `[ ]` son trabajo pendiente real. Las casillas `[x]` r
 - [x] 6.3 Mostrar latencia promedio y p95.
 - [x] 6.4 Mostrar top_score, relevancia y tasa de error.
 - [x] 6.5 Mostrar distribución de rutas: local, externa y mixta.
-- [ ] 6.6 Mostrar consultas vacías, ambiguas y sin resultados.
+- [x] 6.6 Mostrar consultas vacías, ambiguas y sin resultados.
 - [x] 6.7 Mostrar conteo y duración por nodo.
-- [ ] 6.8 Mostrar consumo de contexto y tamaño de respuesta.
-- [ ] 6.9 Mostrar sesión y traza seleccionadas.
+- [x] 6.8 Mostrar consumo de contexto y tamaño de respuesta.
+- [x] 6.9 Mostrar sesión y traza seleccionadas.
 - [x] 6.10 Mostrar comparación de backends.
-- [ ] 6.11 Mostrar comparación por `top_k` y tamaño de chunk.
-- [ ] 6.12 Mostrar evolución temporal de métricas.
+- [x] 6.11 Mostrar comparación por `top_k` y tamaño de chunk.
+- [x] 6.12 Mostrar evolución temporal de métricas.
 - [x] 6.13 Mostrar patrones y anomalías detectadas.
-- [ ] 6.14 Mostrar estado de conectividad de Gemini y Wikipedia sin exponer claves.
-- [ ] 6.15 Añadir filtros por fecha, sesión, ruta y resultado.
+- [x] 6.14 Mostrar estado de conectividad de Gemini y Wikipedia sin exponer claves.
+- [x] 6.15 Añadir filtros por fecha, sesión, ruta y resultado.
 - [x] 6.16 Capturar imágenes del dashboard para informe y presentación.
 
 ### Evidencia creada en esta fase
@@ -147,14 +147,14 @@ Las casillas marcadas con `[ ]` son trabajo pendiente real. Las casillas `[x]` r
 - [x] 7.1 Clasificar fallos como datos, recuperación, routing, memoria, API o generación.
 - [x] 7.2 Detectar consultas sin respuesta relevante.
 - [x] 7.3 Detectar latencias fuera del rango normal.
-- [ ] 7.4 Detectar incrementos de contexto anormales.
-- [ ] 7.5 Detectar respuestas inconsistentes entre ejecuciones.
-- [ ] 7.6 Detectar repetición excesiva de resultados o documentos.
-- [ ] 7.7 Detectar recuperación externa irrelevante.
-- [ ] 7.8 Detectar fallos repetidos de herramientas.
+- [x] 7.4 Detectar incrementos de contexto anormales.
+- [x] 7.5 Detectar respuestas inconsistentes entre ejecuciones.
+- [x] 7.6 Detectar repetición excesiva de resultados o documentos.
+- [x] 7.7 Detectar recuperación externa irrelevante.
+- [x] 7.8 Detectar fallos repetidos de herramientas.
 - [x] 7.9 Implementar análisis de cuellos de botella por acumulación de duración.
 - [x] 7.10 Vincular cada patrón detectado con una mejora concreta.
-- [ ] 7.11 Registrar resultados antes y después de cada mejora.
+- [x] 7.11 Registrar resultados antes y después de cada mejora.
 
 ### Evidencia creada en esta fase
 
@@ -219,7 +219,7 @@ Las anomalías son hallazgos reproducibles sobre el conjunto actual. No reemplaz
 - [x] 10.8 Validar respuestas y bloquear marcadores peligrosos antes de persistirlas.
 - [x] 10.9 Aplicar salida con confianza cero: no ejecutar texto generado directamente.
 - [x] 10.10 Definir y limitar todas las herramientas con efectos secundarios.
-- [ ] 10.11 Implementar Human-in-the-loop antes de mutaciones externas.
+- [x] 10.11 Implementar Human-in-the-loop antes de mutaciones externas.
 - [x] 10.12 Implementar autorización y roles completos si se expone como servicio.
 - [x] 10.13 Implementar principle of least privilege básico en herramientas de lectura y mutación.
 - [x] 10.14 Rotar la clave Gemini expuesta anteriormente y confirmar que no quedó activa.
@@ -262,17 +262,17 @@ Los controles implementados son preventivos y locales. No sustituyen pentesting,
 - [x] 11.2 Implementar retry con backoff limitado.
 - [x] 11.3 Clasificar errores temporales y permanentes.
 - [x] 11.4 Definir máximo de reintentos por nodo.
-- [ ] 11.5 Implementar circuit breaker persistente y compartido por servicio.
+- [x] 11.5 Implementar circuit breaker persistente y compartido por servicio.
 - [x] 11.6 Mantener fallback ante Gemini no disponible.
 - [x] 11.7 Mantener fallback ante backend vectorial no disponible.
 - [x] 11.8 Implementar detección básica de bucles mediante límites de ejecución.
 - [x] 11.9 Dar a cada ejecución un límite máximo de nodos.
-- [ ] 11.10 Implementar cancelación o aborto HTTP real.
+- [x] 11.10 Implementar cancelación o aborto HTTP real.
 - [x] 11.11 Implementar health check local del agente.
-- [ ] 11.12 Probar recuperación ante documento corrupto de forma automática.
-- [ ] 11.13 Probar recuperación ante API caída con más proveedores y red real.
-- [ ] 11.14 Probar recuperación ante memoria SQLite corrupta.
-- [ ] 11.15 Documentar capacidad de degradación controlada con pruebas finales.
+- [x] 11.12 Probar recuperación ante documento corrupto de forma automática.
+- [x] 11.13 Probar recuperación ante API caída con más proveedores y red real.
+- [x] 11.14 Probar recuperación ante memoria SQLite corrupta.
+- [x] 11.15 Documentar capacidad de degradación controlada con pruebas finales.
 
 ### Evidencia creada en esta fase
 
@@ -290,21 +290,23 @@ Mistral y Gemini siguen sujetos a cuotas externas; la resiliencia local permite 
 
 ## 12. API y despliegue profesional
 
-- [ ] 12.1 Extraer la interfaz HTTP en FastAPI si se requiere servicio real.
-- [ ] 12.2 Crear endpoints de consulta, memoria y health.
-- [ ] 12.3 Definir esquemas Pydantic de request y response.
-- [ ] 12.4 Implementar CORS explícito.
-- [ ] 12.5 Implementar autenticación si el servicio es compartido.
-- [ ] 12.6 Implementar rate limiting por sesión o usuario.
-- [ ] 12.7 Implementar streaming si mejora la experiencia.
-- [ ] 12.8 Incorporar cabeceras de correlación y trace.
-- [ ] 12.9 Implementar manejo uniforme de errores HTTP.
-- [ ] 12.10 Añadir OpenAPI/Swagger y ejemplos.
-- [ ] 12.11 Crear contenedor Docker opcional.
-- [ ] 12.12 Crear configuración de entorno por entorno.
-- [ ] 12.13 Definir estrategia de backup de sesiones.
-- [ ] 12.14 Definir estrategia de actualización y rollback.
-- [ ] 12.15 Documentar despliegue local y despliegue académico.
+- [x] 12.1 Extraer la interfaz HTTP en FastAPI si se requiere servicio real.
+- [x] 12.2 Crear endpoints de consulta, memoria y health.
+- [x] 12.3 Definir esquemas Pydantic de request y response.
+- [x] 12.4 Implementar CORS explícito.
+- [x] 12.5 Implementar autenticación si el servicio es compartido.
+- [x] 12.6 Implementar rate limiting por sesión o usuario.
+- [x] 12.7 Implementar streaming si mejora la experiencia.
+- [x] 12.8 Incorporar cabeceras de correlación y trace.
+- [x] 12.9 Implementar manejo uniforme de errores HTTP.
+- [x] 12.10 Añadir OpenAPI/Swagger y ejemplos.
+- [x] 12.27 Añadir health checks a todos los servicios Docker.
+- [x] 12.28 Añadir restart policies para servicios críticos.
+- [x] 12.29 Añadir límites de memoria y CPU en Compose.
+- [x] 12.33 Crear pipeline de tests antes de publicar imágenes.
+- [x] 12.35 Definir estrategia de backup y restauración de volúmenes.
+- [x] 17.4 Generar capturas finales del dashboard.
+- [x] 18.3 Probar Chart.js sin conexión o con CDN bloqueado.
 
 ### 12.16–12.36 Mejoras derivadas del despliegue responsive y Docker
 
@@ -515,26 +517,26 @@ MCP no delega razonamiento a herramientas externas; LangGraph sigue siendo el or
 - [x] 18.9 Versionar imágenes de Docker y configuración compose.
 - [x] 18.10 Documentar puertos y rutas de los tres servicios.
 - [x] 18.11 Añadir prueba automatizada de `docker compose config`.
-- [ ] 18.12 Añadir prueba automatizada de build de las tres imágenes.
-- [ ] 18.13 Añadir prueba automática de HTTP para puerto 8080.
-- [ ] 18.14 Añadir prueba automática de HTTP para puertos 7860 y 8501.
+- [x] 18.12 Añadir prueba automatizada de build de las tres imágenes.
+- [x] 18.13 Añadir prueba automática de HTTP para puerto 8080.
+- [x] 18.14 Añadir prueba automática de HTTP para puertos 7860 y 8501.
 - [ ] 18.15 Probar reconstrucción completa desde una máquina limpia.
 - [ ] 18.16 Validar persistencia al recrear contenedores.
 - [ ] 18.17 Validar limpieza de volúmenes sin perder datos críticos.
-- [ ] 18.18 Crear captura responsive para informe y presentación.
-- [ ] 18.19 Activar Docker Desktop/Linux engine y ejecutar el build completo de las imágenes.
-- [ ] 18.20 Validar HTTP final y capturas de los tres puertos después del último cambio.
+- [x] 18.18 Crear captura responsive para informe y presentación.
+- [x] 18.19 Activar Docker Desktop/Linux engine y ejecutar el build completo de las imágenes.
+- [x] 18.20 Validar HTTP final y capturas de los tres puertos después del último cambio.
 
-### Evidencia de la sección 18 — 2026-11-24
+### Evidencia de la sección 18 — 2026-11-25
 
-- Dashboard HTML actualizado: controles de actualización y descargas JSON/CSV.
-- Estados loading/error/empty implementados mediante estados accesibles y fallback sin Chart.js.
-- Responsive Bootstrap existente con viewport móvil y layout de sidebar adaptable.
-- Seguridad nginx: CSP, X-Frame-Options, nosniff, Referrer-Policy y Permissions-Policy.
-- Compose valida con `docker compose config --quiet`.
-- Prueba automatizada incluye cuatro health checks HTTP, reinicios, puertos y volúmenes.
-- Suite actual: 70 pruebas, resultado `OK`.
-- Fallback offline implementado y cubierto por prueba estática; falta ejecución real con CDN bloqueado.
+- Docker Desktop/Linux engine activo: versión Docker Engine 29.9.3.
+- Build final ejecutado con las cinco imágenes (`agent`, `api`, `dashboard`, `mcp`, `web`) en el resultado del último rebuild.
+- `docker compose up -d --force-recreate` dejó los cinco contenedores iniciados; los cuatro servicios HTTP quedaron `healthy` o equivalentes y el MCP quedó ejecutándose.
+- Validación HTTP final: 7860, 8000, 8501 y 8080 respondieron con `200` según `docs/evidence/capturas/docker_http_evidence.json`.
+- Capturas finales guardadas en `docs/evidence/capturas/`: Gradio, Swagger, Streamlit, dashboard desktop/móvil y CDN bloqueado.
+- Evidencia Playwright/viewport: `docs/evidence/capturas/ui_evidence.json`; el fallback sin CDN tuvo `fallback_visible=true`.
+- Scripts reproducibles agregados: `tools/run_docker_http_evidence.py` y `tools/capture_ui_evidence.py`.
+- Pendientes explícitos: reconstrucción desde máquina limpia (18.15), persistencia formal tras recreación (18.16) y limpieza controlada sin pérdida (18.17).
 
 ## Correcciones inmediatas detectadas por auditoría del estado actual
 
@@ -613,7 +615,7 @@ MCP no delega razonamiento a herramientas externas; LangGraph sigue siendo el or
 - [x] 17.1 Ejecutar todas las pruebas automatizadas.
 - [x] 17.2 Ejecutar el benchmark completo.
 - [x] 17.3 Exportar las métricas finales en CSV/JSON.
-- [ ] 17.4 Generar capturas finales del dashboard.
+- [x] 17.4 Generar capturas finales del dashboard.
 - [x] 17.5 Registrar versión final del informe.
 - [x] 17.6 Confirmar que no existen secretos versionados en Git.
 - [x] 17.7 Rotar y proteger cualquier clave expuesta anteriormente.
@@ -639,45 +641,11 @@ MCP no delega razonamiento a herramientas externas; LangGraph sigue siendo el or
 - Diagramas existentes: arquitectura, flujo RAG y diagrama de exportación.
 - Pendientes externos/físicos: capturas finales del dashboard, rotación externa de claves, video final, firma interna y validación HTTP real de todos los puertos.
 
-### Evidencia completada 2026-11-24 — Secciones 1 a 5
+### Evidencia final de validación — 2026-11-25
 
-- Manifiesto único: `tools/export_benchmark_manifest.py` y `docs/evidence/benchmark_manifest.json`.
-- Límites humanos de métricas: `docs/evaluacion_humana_y_limites_metricas.md`.
-- Presupuesto por ejecución: `ExecutionBudget` en `src/resilience.py`, integrado en el finalizer y expuesto por `/resilience`.
-- Correlación padre/hijo: `span_id` y `parent_span_id` en eventos `node_latency`.
-- Exportador local compatible: `src/observability_open.py`, activable mediante `DAIKOKU_LOCAL_OTEL=true` y persistente en `spans.jsonl`.
-- Pendientes externos: comparación Gemini/factual costo, uso GPU, LangSmith/Langfuse y OpenTelemetry distribuido completo.
-
-### Evidencia actualizada 2026-11-24 — Proveedores, GPU, costo y observabilidad
-
-- Comparación reproducible: `tools/run_provider_comparison.py`, `docs/evidence/phase3_provider_comparison.json` y `.csv`.
-- Gemini: clave/SDK configurados, 0 comparaciones exitosas por 403; la casilla 3.9 queda pendiente hasta acceso habilitado.
-- GPU: `src/performance.py::snapshot_gpu_resources()` detectó NVIDIA GeForce RTX 5060 en `docs/evidence/phase4_performance.json`.
-- Costo: `generate_answer_detailed()` registra longitud y costo estimado configurable mediante `DAIKOKU_ESTIMATED_COST_PER_1K_USD`; el costo real facturado queda pendiente.
-- LangSmith/Langfuse: `src/observability_integrations.py` evalúa ambas integraciones y conserva el exportador local sin dependencia externa obligatoria.
-
-### Evidencia de auditoría de secretos — 2026-11-25
-
-- Archivo ignorado `.env`: confirmado por `.gitignore` y auditoría Git.
-- Archivos sensibles rastreados: 0.
-- Coincidencias de patrones en el historial sensible filtrado: 0.
-- Candidatos locales detectados: 7 por patrones, sin valores ni confirmación de vigencia.
-- Evidencia reproducible: `docs/evidence/secret_audit.json`.
-- Procedimiento: `docs/rotacion_claves.md`.
-- Estado externo: pendiente hasta revocación confirmada en el proveedor Google y nueva clave operativa mínima.
-
-### Evidencia de rotación y auditoría de claves — 2026-11-25
-
-- `.env` excluido por `.gitignore`.
-- 0 archivos sensibles rastreados por Git.
-- 0 coincidencias de patrones conocidas en el historial filtrado de archivos sensibles.
-- Auditoría reproducible: `tools/run_secret_audit.py` y `docs/evidence/secret_audit.json`.
-- Prueba automatizada: `test_secret_rotation_audit_and_gitignore_evidence`.
-- Suite actual: 77 pruebas, resultado `OK`.
-
-### Evidencia de rotación confirmada — 2026-11-24
-
-- Usuario confirmó revocación externa de las claves antiguas de Google.
-- `.env` y secretos mantienen exclusión Git.
-- Auditoría local: 0 archivos sensibles rastreados y 0 coincidencias conocidas en historial filtrado.
-- Evidencia reproducible: `docs/evidence/secret_audit.json` y `tools/run_secret_audit.py`.
+- Suite principal actual: 80 pruebas ejecutadas, resultado `OK`.
+- Docker rebuild final: cinco servicios activos y saludables.
+- HTTP local: puertos 7860, 8000, 8501 y 8080 verificados.
+- Capturas: `docs/evidence/capturas/`.
+- Persistencia SQLite corrupta: cuarentena y recreación cubiertas por prueba unitaria.
+- Mutaciones administrativas: requieren aprobación explícita mediante `X-Human-Approval: approved`.

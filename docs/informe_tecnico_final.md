@@ -4,7 +4,7 @@
 
 Daikoku es un asistente académico RAG que responde consultas sobre documentos locales con LangGraph, recuperación híbrida, memoria por sesión, trazabilidad y proveedores LLM intercambiables. El alcance verificado combina Gradio, FastAPI, Streamlit, dashboard HTML/nginx y MCP local. El enfoque prioritario es mantener el corpus local como fuente principal y tratar las fuentes externas como apoyo complementario.
 
-El proyecto cuenta con 67 pruebas unitarias integradas, benchmark reproducible, evidencias JSON/CSV, trazas persistidas, Docker Compose, controles PII/inyección, resiliencia y una simulación Red Team–Blue Team controlada. Los resultados no deben interpretarse como calidad humana final: las métricas automáticas son herramientas de regresión y priorización, no certificación científica.
+El proyecto cuenta con 80 pruebas unitarias integradas, benchmark reproducible, evidencias JSON/CSV, trazas persistidas, Docker Compose, controles PII/inyección, resiliencia y una simulación Red Team–Blue Team controlada. Los cinco servicios Docker se desplegaron y verificaron localmente en un rebuild final; las interfaces HTTP respondieron en los puertos 7860, 8000, 8501 y 8080. Los resultados no deben interpretarse como calidad humana final: las métricas automáticas son herramientas de regresión y priorización, no certificación científica.
 
 ## 2. Objetivo y alcance
 
@@ -157,7 +157,7 @@ La evidencia simulada mostró:
 - breaker: abierto después de una falla temporal.
 - fallback local disponible ante proveedores externos.
 
-No se cerraron todavía corrupción real de SQLite, documento corrupto con recuperación automática ni caída real prolongada de dos proveedores simultáneos.
+Se añadió recuperación controlada de SQLite: una base corrupta se mueve a cuarentena y se recrean las tablas vacías para volver a operar. También existe degradación local reproducible para documentos corruptos y caída de proveedores. La interrupción prolongada real de dos proveedores simultáneos sigue dependiendo de pruebas con cuotas/red externas.
 
 ## 12. API y despliegue
 
@@ -206,7 +206,7 @@ Diagnóstico:
 - métricas automáticas no equivalentes a evaluación humana;
 - claves externas sujetas a cuotas;
 - sin comparación real final Mistral/Gemini;
-- Docker validado por configuración, pendiente prueba HTTP final de todos los puertos;
+- Docker reconstruido y HTTP local final verificado en 7860, 8000, 8501 y 8080;
 - sin HTTPS público, secret manager ni staging;
 - sin corpus ampliado ni evaluación humana registrada;
 - sin OpenTelemetry/LangSmith/Langfuse;
@@ -232,7 +232,7 @@ Prioridades:
 - Las trazas permiten correlacionar sesiones, nodos y respuestas.
 - MCP, API y Docker hacen el sistema accesible sin convertir MCP en orquestador.
 - Seguridad y resiliencia están implementadas en alcance local, con límites documentados.
-- La suite actual ejecuta 67 pruebas con resultado OK.
+- La suite actual ejecuta 80 pruebas con resultado OK.
 
 El entregable es funcional y verificable para EP3, pero no debe presentarse como un sistema certificado de producción externa.
 

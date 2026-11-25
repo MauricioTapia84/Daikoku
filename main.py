@@ -35,7 +35,7 @@ def main():
         title="Daikoku Agent",
         description="Asistente académico con LangGraph, recuperación local y contexto externo de Wikipedia.",
     )
-    demo.launch()
+    demo.launch(server_name="0.0.0.0", server_port=7860)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 {
-  "generated_at_utc": "2026-11-24T20:14:50.320526+00:00",
+  "generated_at_utc": "2026-11-25T03:49:50.134467+00:00",
   "health": {
-    "timestamp_utc": "2026-11-24T20:14:49.566106+00:00",
+    "timestamp_utc": "2026-11-25T03:49:49.379587+00:00",
     "status": "ok",
     "vector_backend": "faiss",
     "mistral_configured": true,

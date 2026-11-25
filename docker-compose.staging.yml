@@ -1,0 +1,105 @@
+name: daikoku-staging
+
+services:
+  daikoku-agent:
+    image: daikoku-daikoku-agent:${DAIKOKU_IMAGE_TAG:-staging}
+    env_file:
+      - path: .env.staging
+        required: true
+    volumes:
+      - daikoku_sessions_staging:/app/data/sessions
+      - daikoku_traces_staging:/app/data/traces
+    ports:
+      - "17860:7860"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7860/', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 768M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  daikoku-api:
+    image: daikoku-daikoku-api:${DAIKOKU_IMAGE_TAG:-staging}
+    env_file:
+      - path: .env.staging
+        required: true
+    volumes:
+      - daikoku_sessions_staging:/app/data/sessions
+      - daikoku_traces_staging:/app/data/traces
+    ports:
+      - "18000:8000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  daikoku-dashboard:
+    image: daikoku-daikoku-dashboard:${DAIKOKU_IMAGE_TAG:-staging}
+    volumes:
+      - daikoku_sessions_staging:/app/data/sessions
+      - daikoku_traces_staging:/app/data/traces
+    ports:
+      - "18501:8501"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  daikoku-mcp:
+    image: daikoku-daikoku-mcp:${DAIKOKU_IMAGE_TAG:-staging}
+    env_file:
+      - path: .env.staging
+        required: true
+    volumes:
+      - daikoku_sessions_staging:/app/data/sessions
+      - daikoku_traces_staging:/app/data/traces
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; s=socket.socket(); s.close()\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  daikoku-web:
+    image: daikoku-daikoku-web:${DAIKOKU_IMAGE_TAG:-staging}
+    ports:
+      - "18080:80"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  daikoku_sessions_staging:
+  daikoku_traces_staging:

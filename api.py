@@ -1,11 +1,13 @@
 import asyncio
 import json
+import os
 import time
 import uuid
 from collections import deque
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -18,12 +20,21 @@ app = FastAPI(
     description="API académica para recuperación, memoria y trazabilidad de Daikoku",
     version="1.0.0",
 )
+
+cors_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "DAIKOKU_CORS_ORIGINS",
+        "http://localhost:8080,http://127.0.0.1:8080",
+    ).split(",")
+    if origin.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:8080", "http://127.0.0.1:8080"],
+    allow_origins=cors_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Trace-ID"],
+    allow_headers=["Authorization", "Content-Type", "X-API-Role", "X-Trace-ID"],
     expose_headers=["X-Trace-ID"],
 )
 
@@ -62,14 +73,23 @@ class HealthResponse(BaseModel):
 
 
 def require_api_token(x_api_token: str | None = Header(default=None)):
-    import os
-
     expected = os.getenv("DAIKOKU_API_TOKEN")
     if not expected:
         return "development"
     if x_api_token != expected:
         raise HTTPException(status_code=401, detail="API token inválido")
     return "authorized"
+
+
+def require_role(required: str):
+    def dependency(request: Request, x_api_role: str | None = Header(default="reader")):
+        role = str(x_api_role or "reader").strip().lower()
+        hierarchy = {"reader": 1, "operator": 2, "administrator": 3}
+        if hierarchy.get(role, 0) < hierarchy.get(required, 99):
+            raise HTTPException(status_code=403, detail="Rol insuficiente")
+        return role
+
+    return dependency
 
 
 def enforce_rate_limit(request: Request):
@@ -97,7 +117,7 @@ async def correlation_middleware(request: Request, call_next):
             headers={"X-Trace-ID": trace_id},
         )
     except Exception:
-        response = StreamingResponse(
+        return StreamingResponse(
             content=iter([json.dumps({"error": "internal_server_error", "trace_id": trace_id}, ensure_ascii=False)]),
             status_code=500,
             media_type="application/json",
@@ -105,6 +125,17 @@ async def correlation_middleware(request: Request, call_next):
         )
     response.headers["X-Trace-ID"] = trace_id
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    trace_id = str(getattr(request.state, "trace_id", "") or uuid.uuid4())
+    return StreamingResponse(
+        content=iter([json.dumps({"error": "validation_error", "details": exc.errors(), "trace_id": trace_id}, ensure_ascii=False)]),
+        status_code=422,
+        media_type="application/json",
+        headers={"X-Trace-ID": trace_id},
+    )
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -119,7 +150,7 @@ def health():
 
 
 @app.post("/answer", response_model=AnswerResponse)
-def answer(request: AnswerRequest, http_request: Request, _authorization: str = Depends(require_api_token)):
+def answer(request: AnswerRequest, http_request: Request, _authorization: str = Depends(require_api_token), _role: str = Depends(require_role("reader"))):
     enforce_rate_limit(http_request)
     result = agent.answer(request.question, top_k=request.top_k, session_id=request.session_id)
     trace_events = agent.get_persistent_session_events(request.session_id)
@@ -128,12 +159,12 @@ def answer(request: AnswerRequest, http_request: Request, _authorization: str = 
 
 
 @app.get("/sessions")
-def list_sessions(_authorization: str = Depends(require_api_token)):
+def list_sessions(_authorization: str = Depends(require_api_token), _role: str = Depends(require_role("operator"))):
     return {"sessions": agent.list_sessions()}
 
 
 @app.get("/sessions/{session_id}", response_model=SessionExportResponse)
-def get_session(session_id: str, _authorization: str = Depends(require_api_token)):
+def get_session(session_id: str, _authorization: str = Depends(require_api_token), _role: str = Depends(require_role("operator"))):
     exported = agent.export_session(session_id)
     if not exported:
         raise HTTPException(status_code=404, detail="Sesión no encontrada")
@@ -148,13 +179,20 @@ def get_session(session_id: str, _authorization: str = Depends(require_api_token
 
 
 @app.delete("/sessions/{session_id}")
-def delete_session(session_id: str, _authorization: str = Depends(require_api_token)):
+def delete_session(
+    session_id: str,
+    x_human_approval: str | None = Header(default=None),
+    _authorization: str = Depends(require_api_token),
+    _role: str = Depends(require_role("administrator")),
+):
+    if str(x_human_approval or "").strip().lower() != "approved":
+        raise HTTPException(status_code=202, detail="Se requiere aprobación humana explícita")
     agent.delete_session(session_id)
     return {"deleted": True, "session_id": session_id}
 
 
 @app.get("/traces/{trace_id}")
-def get_trace(trace_id: str, _authorization: str = Depends(require_api_token)):
+def get_trace(trace_id: str, _authorization: str = Depends(require_api_token), _role: str = Depends(require_role("operator"))):
     events = agent.get_trace(trace_id)
     if not events:
         raise HTTPException(status_code=404, detail="Trace no encontrado")
@@ -162,21 +200,25 @@ def get_trace(trace_id: str, _authorization: str = Depends(require_api_token)):
 
 
 @app.get("/resilience")
-def resilience(_authorization: str = Depends(require_api_token)):
+def resilience(_authorization: str = Depends(require_api_token), _role: str = Depends(require_role("operator"))):
     return agent.get_resilience_summary()
 
 
 @app.get("/stream")
-async def stream_events(http_request: Request, session_id: str = "api", _authorization: str = Depends(require_api_token)):
+async def stream_events(http_request: Request, session_id: str = "api", _authorization: str = Depends(require_api_token), _role: str = Depends(require_role("reader"))):
     async def event_generator():
-        trace_id = str(getattr(http_request.state, "trace_id", "") or uuid.uuid4())
-        yield f"event: trace\ndata: {json.dumps({'trace_id': trace_id}, ensure_ascii=False)}\n\n"
-        events = agent.get_persistent_session_events(session_id)
-        for event_index, event in enumerate(events, start=1):
-            payload = json.dumps({"index": event_index, "event": event}, ensure_ascii=False)
-            yield f"event: telemetry\ndata: {payload}\n\n"
-            await asyncio.sleep(0)
-        yield f"event: done\ndata: {json.dumps({'session_id': session_id, 'trace_id': trace_id}, ensure_ascii=False)}\n\n"
+        try:
+            trace_id = str(getattr(http_request.state, "trace_id", "") or uuid.uuid4())
+            yield f"event: trace\ndata: {json.dumps({'trace_id': trace_id}, ensure_ascii=False)}\n\n"
+            events = agent.get_persistent_session_events(session_id)
+            for event_index, event in enumerate(events, start=1):
+                payload = json.dumps({"index": event_index, "event": event}, ensure_ascii=False)
+                yield f"event: telemetry\ndata: {payload}\n\n"
+                await asyncio.sleep(0)
+            yield f"event: done\ndata: {json.dumps({'session_id': session_id, 'trace_id': trace_id}, ensure_ascii=False)}\n\n"
+        except asyncio.CancelledError:
+            agent._audit("api_stream_cancelled", session_id=session_id, trace_id=getattr(http_request.state, "trace_id", ""))
+            raise
 
     return StreamingResponse(
         event_generator(),
@@ -186,19 +228,23 @@ async def stream_events(http_request: Request, session_id: str = "api", _authori
 
 
 @app.post("/answer/stream")
-def answer_stream(request: AnswerRequest, http_request: Request, _authorization: str = Depends(require_api_token)):
+def answer_stream(request: AnswerRequest, http_request: Request, _authorization: str = Depends(require_api_token), _role: str = Depends(require_role("reader"))):
     enforce_rate_limit(http_request)
 
     async def event_stream():
-        trace_id = str(getattr(http_request.state, "trace_id", "") or uuid.uuid4())
-        yield f"event: trace\ndata: {json.dumps({'trace_id': trace_id})}\n\n"
-        await asyncio.sleep(0)
-        answer_text = agent.answer(request.question, top_k=request.top_k, session_id=request.session_id)
-        words = answer_text.split()
-        for index in range(0, len(words), 8):
-            chunk = " ".join(words[index:index + 8])
-            yield f"event: answer\ndata: {json.dumps({'chunk': chunk}, ensure_ascii=False)}\n\n"
+        try:
+            trace_id = str(getattr(http_request.state, "trace_id", "") or uuid.uuid4())
+            yield f"event: trace\ndata: {json.dumps({'trace_id': trace_id})}\n\n"
             await asyncio.sleep(0)
-        yield f"event: done\ndata: {json.dumps({'session_id': request.session_id, 'trace_id': trace_id})}\n\n"
+            answer_text = agent.answer(request.question, top_k=request.top_k, session_id=request.session_id)
+            words = answer_text.split()
+            for index in range(0, len(words), 8):
+                chunk = " ".join(words[index:index + 8])
+                yield f"event: answer\ndata: {json.dumps({'chunk': chunk}, ensure_ascii=False)}\n\n"
+                await asyncio.sleep(0)
+            yield f"event: done\ndata: {json.dumps({'session_id': request.session_id, 'trace_id': trace_id})}\n\n"
+        except asyncio.CancelledError:
+            agent._audit("api_answer_stream_cancelled", session_id=request.session_id, trace_id=getattr(http_request.state, "trace_id", ""))
+            raise
 
     return StreamingResponse(event_stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store", "X-Trace-ID": str(getattr(http_request.state, "trace_id", ""))})
