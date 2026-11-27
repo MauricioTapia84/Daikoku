@@ -1,27 +1,24 @@
-# Procedimiento de rotación de claves externas
+# Procedimiento de rotación de credenciales externas
 
-## Alcance
+## Credenciales dentro del alcance
 
-Este procedimiento es obligatorio para GOOGLE_API_KEY, MISTRAL_API_KEY, DAIKOKU_API_TOKEN y cualquier token MCP/LangSmith/Langfuse.
+- `MISTRAL_API_KEY`: acceso opcional al proveedor secundario Mistral.
+- `DAIKOKU_API_TOKEN` y `DAIKOKU_MCP_ADMIN_TOKEN`: control de acceso local a API/MCP según la configuración.
+- Otras credenciales externas solo si el código o entorno efectivamente las utiliza.
 
-## Pasos
+Ollama local no necesita API key. Gemini fue retirado del runtime actual; cualquier nota de Google/Gemini es histórica y no describe el proveedor activo.
 
-1. Revocar la clave antigua en el proveedor externo.
-2. Crear una clave nueva con permisos mínimos.
-3. Guardarla únicamente en el secret manager o `.env` local excluido de Git.
-4. Reiniciar los servicios Docker sin incluir secretos en comandos/logs.
-5. Validar una llamada controlada y registrar solo estado, no clave.
-6. Confirmar que logs, terminales, imágenes y historial Git no contienen la clave antigua.
-7. Documentar fecha, responsable, proveedor y resultado.
+## Procedimiento
 
-## Verificación local
+1. Identificar qué credencial pudo exponerse, sin copiarla a tickets, logs ni comandos.
+2. Revocarla en el panel o sistema de origen; emitir un reemplazo con privilegios mínimos.
+3. Guardar el reemplazo únicamente en un gestor de secretos o `.env` excluido de Git.
+4. Reiniciar los servicios afectados y comprobar una llamada controlada. Registrar solo proveedor, fecha y resultado/error.
+5. Revisar Git, logs, capturas y archivos compartidos para evitar volver a distribuir el valor antiguo.
+6. Confirmar por separado que la credencial anterior quedó revocada y que la nueva funciona.
 
-Daikoku mantiene `.env` excluido de Git y sanitiza claves en trazas. Una clave expuesta previamente debe considerarse comprometida hasta que el proveedor confirme revocación externa.
+Una clave presente en el entorno solo indica configuración: no confirma permisos, saldo, cuota ni disponibilidad del proveedor. HTTP 402/403/429 requieren revisar la cuenta y límites aplicables.
 
-Este workspace no puede revocar una clave externa por sí mismo.
+## Estado conocido y límite de verificación
 
-## Estado confirmado el 2026-11-24
-
-- Revocación de claves antiguas de Google confirmada por el usuario.
-- Las claves antiguas no deben volver a activarse.
-- Las claves nuevas deben guardarse fuera de Git y verificarse con una llamada controlada.
+El registro del 2026-11-24 menciona que el usuario confirmó la revocación de claves antiguas de Google. Ese registro es histórico y no prueba el estado de las credenciales Mistral o Daikoku actuales. La rotación/revocación externa no puede ejecutarse ni confirmarse desde este repositorio; debe hacerla el titular desde el proveedor.

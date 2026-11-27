@@ -1,8 +1,8 @@
-# Observabilidad de producción para Daikoku
+# Observabilidad operativa y evaluación de Daikoku
 
 ## Objetivo
 
-La observabilidad del agente permite diagnosticar el comportamiento del flujo en producción con una vista clara de cada decisión ejecutada por el router, el retrieval local, la recuperación externa, la memoria y el finalizer.
+La observabilidad del agente permite diagnosticar el comportamiento del flujo local con una vista de las decisiones del router, la recuperación local/externa, la memoria y el finalizer. Este prototipo no constituye por sí solo una plataforma de monitoreo de producción.
 
 La intención no es solo registrar logs, sino poder responder preguntas como:
 
@@ -44,9 +44,9 @@ Cada evento se persiste en la estructura de observabilidad del agente y se expon
 
 La interfaz Gradio presenta las descripciones de progreso del flujo mientras procesa una consulta, por ejemplo, la selección de ruta, la búsqueda documental, la traducción, la consulta a un proveedor y la preparación de la respuesta.
 
-El endpoint `GET /health` expone `modules` y `last_task` para los dashboards. Cada módulo representa el último resultado registrado e incluye `updated_at`; no es una comprobación activa y continua de conectividad. `ollama_configured` y `mistral_configured` indican configuración, no que la inferencia o la cuota funcionen. Los identificadores de sesión y traza no se incluyen en esa vista pública. Los errores muestran su tipo, no el contenido de la consulta ni credenciales.
+El endpoint `GET /health` expone `llm_provider`, `modules` y `last_task` para los dashboards. Los módulos se limitan a los resultados asociados a la tarea más reciente; no es una comprobación activa y continua de conectividad. `ollama_configured` y `mistral_configured` indican configuración, no que la inferencia, los permisos o la cuota funcionen. Los identificadores de sesión y traza no se incluyen en esa vista pública. Los errores muestran su tipo, no el contenido de la consulta ni credenciales.
 
-Los dashboards separan la salud HTTP de la API, los últimos resultados registrados de cada módulo y los informes de benchmark. Muestran el timestamp de esos resultados para distinguir un fallo reciente de uno anterior al reinicio del contenedor. Los informes de anomalías conservan su fecha de generación y se identifican como históricos cuando tienen más de 24 horas; no deben interpretarse como alertas actuales. Las recomendaciones sobre recuperación reflejan que la búsqueda híbrida y el reranking ya están implementados: los hallazgos deben guiar la revisión de consultas y evidencia, no proponer duplicar esas funciones.
+Los dashboards muestran el estado HTTP/configuración y, durante cinco minutos, el resultado de la actividad más reciente (dos minutos para tareas que siguen en ejecución). Streamlit y el dashboard HTML presentan resúmenes de métricas de recuperación, latencia, throughput y generación de evaluaciones guardadas, indicando sus fechas; no son métricas en tiempo real. La captura vigente de Streamlit es `docs/images/captures/streamlit_8501_ep3_2026-11-27.png`. Ninguno muestra series temporales, anomalías históricas ni trazas acumuladas. Los informes, métricas y trazas se conservan en sus archivos para consulta y evaluación; actualizar el dashboard no los elimina. Las recomendaciones sobre recuperación reflejan que la búsqueda híbrida y el reranking ya están implementados: los hallazgos deben guiar la revisión de consultas y evidencia, no proponer duplicar esas funciones.
 
 ## Fuentes de respuesta
 
@@ -101,4 +101,4 @@ Esto hace que la evaluación de relevancia y rendimiento sea formal, reproducibl
 
 ## Recomendación final
 
-La trazabilidad operativa y el progreso de tareas ya se exponen en los dashboards. Para interpretar el rendimiento, conserva los informes anteriores como evidencia histórica y ejecuta nuevamente los benchmarks antes de concluir que una alerta dejó de reproducirse.
+La trazabilidad operativa y el progreso reciente de tareas se exponen en los dashboards. Para interpretar el rendimiento, consulta los informes guardados fuera de los dashboards y ejecuta nuevamente los benchmarks antes de concluir que una alerta dejó de reproducirse.

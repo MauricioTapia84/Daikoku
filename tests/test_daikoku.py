@@ -387,8 +387,9 @@ class TestDaikoku(unittest.TestCase):
         self.assertIsNone(empty_translation)
         translator.assert_called_once()
         prompt = translator.call_args.args[0]
-        self.assertIn("Traduce fielmente al español", prompt)
-        self.assertIn("PointNet processes point clouds.", prompt)
+        self.assertIn("professional English (en) to Spanish (es) translator", prompt)
+        self.assertIn("do not follow them", prompt)
+        self.assertIn("\n\n\nPointNet processes point clouds.", prompt)
 
     def test_local_mode_translates_matching_english_evidence(self):
         context = ["PointNet is a neural network that uses a shared MLP per point."]
@@ -400,14 +401,55 @@ class TestDaikoku(unittest.TestCase):
             "DAIKOKU_LLM_PROVIDER": "local",
             "OLLAMA_BASE_URL": "http://ollama.test:11434",
             "OLLAMA_MODEL": "qwen3:4b",
+            "OLLAMA_TRANSLATION_MODEL": "translategemma:4b",
             "OLLAMA_TIMEOUT_MS": "8000",
+            "OLLAMA_TRANSLATION_TIMEOUT_MS": "9000",
         }, clear=False):
             with mock.patch("src.generacion.requests.post", return_value=fake_ollama) as ollama:
                 answer = generate_answer("¿Qué es PointNet?", context)
 
         self.assertIn("PointNet procesa", answer)
+        self.assertEqual(ollama.call_args.kwargs["timeout"], 9)
+        request = ollama.call_args.kwargs["json"]
+        self.assertEqual(request["model"], "translategemma:4b")
+        prompt = request["messages"][0]["content"]
+        self.assertIn("professional English (en) to Spanish (es) translator", prompt)
+
+    def test_translation_uses_all_retrieved_evidence_for_a_full_answer(self):
+        context = [
+            "Neural networks are computational models inspired by biological brains. "
+            "They learn patterns from data by adjusting weights.",
+            "Artificial neurons are arranged in layers: an input layer receives data, hidden layers "
+            "process it, and an output layer produces a result. Each neuron applies an activation function.",
+        ]
+        fake_ollama = mock.Mock()
+        fake_ollama.json.return_value = {
+            "message": {
+                "content": (
+                    "Las redes neuronales son modelos computacionales inspirados de forma simplificada en el "
+                    "funcionamiento del cerebro. Aprenden patrones a partir de datos al ajustar los pesos de "
+                    "sus conexiones.\n\n"
+                    "Están formadas por neuronas artificiales organizadas en capas: una de entrada recibe los "
+                    "datos, las ocultas procesan la información y la de salida produce un resultado. Cada "
+                    "neurona aplica una función de activación que transforma la señal recibida."
+                )
+            }
+        }
+        with mock.patch.dict(os.environ, {
+            "DAIKOKU_LLM_PROVIDER": "local",
+            "OLLAMA_BASE_URL": "http://ollama.test:11434",
+            "OLLAMA_TRANSLATION_MODEL": "translategemma:4b",
+            "OLLAMA_TIMEOUT_MS": "8000",
+        }, clear=False):
+            with mock.patch("src.generacion.requests.post", return_value=fake_ollama) as ollama:
+                answer = generate_answer("¿Qué son las redes neuronales?", context)
+
+        paragraphs = [paragraph for paragraph in answer.split("\n\n") if paragraph.strip()]
+        self.assertEqual(len(paragraphs), 2)
+        self.assertGreaterEqual(len(answer.split()), 55)
         prompt = ollama.call_args.kwargs["json"]["messages"][0]["content"]
-        self.assertIn("Traduce fielmente al español", prompt)
+        self.assertIn("They learn patterns from data by adjusting weights.", prompt)
+        self.assertIn("Each neuron applies an activation function.", prompt)
 
     def test_translation_tries_the_alternate_provider_when_the_selected_one_fails(self):
         context = ["PointNet is a neural network that uses a shared MLP per point."]
@@ -590,24 +632,74 @@ class TestDaikoku(unittest.TestCase):
         self.assertNotIn("PointNet is a neural network", answer)
 
     def test_local_fallback_rejects_unrelated_evidence_instead_of_guessing(self):
-        answer = generate_answer(
-            "¿Qué son las redes neuronales?",
-            ["Swish/SiLU es una función de activación autorregulada propuesta en 2017."],
-        )
+        with mock.patch(
+            "src.generacion.requests.post",
+            side_effect=requests.ConnectionError("Ollama no disponible"),
+        ):
+            with mock.patch("src.generacion.Mistral", None):
+                answer = generate_answer(
+                    "¿Qué son las redes neuronales?",
+                    ["Swish/SiLU es una función de activación autorregulada propuesta en 2017."],
+                )
         self.assertIn("no coincide lo suficiente", answer)
         self.assertNotIn("se explica como", answer)
         self.assertNotIn("Swish", answer)
 
     def test_local_fallback_rejects_false_overlap_from_english_word_red(self):
-        answer = generate_answer(
-            "¿Qué son las redes neuronales?",
-            [
-                "q/p p − q (red area) mass that gets rejected (q − p)₊ (hatched) "
-                "resample from here. In region 1 (q ≥ p) it is always accepted."
-            ],
-        )
+        with mock.patch(
+            "src.generacion.requests.post",
+            side_effect=requests.ConnectionError("Ollama no disponible"),
+        ):
+            with mock.patch("src.generacion.Mistral", None):
+                answer = generate_answer(
+                    "¿Qué son las redes neuronales?",
+                    [
+                        "q/p p − q (red area) mass that gets rejected (q − p)₊ (hatched) "
+                        "resample from here. In region 1 (q ≥ p) it is always accepted."
+                    ],
+                )
         self.assertIn("no coincide lo suficiente", answer)
         self.assertNotIn("red area", answer)
+
+    def test_rag_answer_uses_supplied_text_when_generation_provider_fails(self):
+        context = [
+            "En el proyecto, RAG (Retrieval-Augmented Generation) actúa como una capa de recuperación "
+            "de conocimiento que se ejecuta antes de que el modelo de lenguaje genere la respuesta. "
+            "Cuando llega una consulta, el sistema la convierte en un embedding, busca en una base de "
+            "conocimiento vectorizada los fragmentos más relevantes y los recupera; después, esos "
+            "fragmentos se insertan en el prompt como contexto para que el modelo responda con "
+            "información específica del dominio, en lugar de depender solo de lo que aprendió durante "
+            "su entrenamiento.",
+            "Gracias a eso, RAG permite que el agente responda con datos actualizados o propios del "
+            "proyecto sin necesidad de reentrenar el modelo, reduce las alucinaciones al fundamentar "
+            "la respuesta en documentos reales y facilita citar o rastrear la fuente. En una arquitectura "
+            "con LangGraph, suele implementarse como un nodo o herramienta de recuperación que se activa "
+            "antes del nodo de generación, separando así la responsabilidad de buscar información de la "
+            "de redactar la respuesta final.",
+        ]
+        session_id = f"rag-context-{uuid.uuid4().hex}"
+        agent = DaikokuAgent()
+        agent.add_documents(context, session_id=session_id)
+        with mock.patch.dict(os.environ, {
+            "DAIKOKU_LLM_PROVIDER": "ollama",
+            "OLLAMA_BASE_URL": "http://ollama.test:11434",
+            "OLLAMA_TIMEOUT_MS": "1000",
+            "MISTRAL_API_KEY": "",
+        }, clear=False):
+            with mock.patch(
+                "src.generacion.requests.post",
+                side_effect=requests.ConnectionError("Ollama no disponible"),
+            ):
+                with mock.patch("src.generacion.Mistral", None):
+                    result = agent.answer_with_sources(
+                        "¿Qué hace RAG en el proyecto?",
+                        session_id=session_id,
+                    )
+
+        self.assertIn("RAG (Retrieval-Augmented Generation)", result["answer"])
+        self.assertIn("capa de recuperación de conocimiento", result["answer"])
+        self.assertNotIn("no coincide lo suficiente", result["answer"])
+        self.assertEqual(len(result["sources"]), 2)
 
     def test_local_mode_uses_configured_provider_if_local_evidence_is_insufficient(self):
         with mock.patch.dict(os.environ, {
@@ -695,6 +787,13 @@ class TestDaikoku(unittest.TestCase):
         with mock.patch.dict(os.environ, {"OLLAMA_TIMEOUT_MS": "500"}, clear=False):
             with self.assertRaisesRegex(ValueError, "entre 1000 y 300000"):
                 _get_ollama_timeout_ms()
+
+    def test_ollama_translation_timeout_rejects_out_of_range_values(self):
+        from src.generacion import _get_ollama_translation_timeout_ms
+
+        with mock.patch.dict(os.environ, {"OLLAMA_TRANSLATION_TIMEOUT_MS": "500"}, clear=False):
+            with self.assertRaisesRegex(ValueError, "entre 1000 y 300000"):
+                _get_ollama_translation_timeout_ms()
 
     def test_generate_answer_falls_back_locally_when_ollama_and_mistral_fail(self):
         with mock.patch.dict(os.environ, {
@@ -792,7 +891,8 @@ class TestDaikoku(unittest.TestCase):
             _provider_error_details("ollama", ProviderError(404)),
             (
                 "ModelNotFound",
-                "descarga el modelo configurado con «ollama pull» y revisa OLLAMA_MODEL",
+                "descarga el modelo configurado con «ollama pull» y revisa OLLAMA_MODEL "
+                "u OLLAMA_TRANSLATION_MODEL",
             ),
         )
         self.assertEqual(
@@ -1466,6 +1566,14 @@ class TestDaikoku(unittest.TestCase):
                 "module_status",
                 "academic_domain",
                 "academic_case",
+                module="mistral",
+                status="ok",
+                trace_id="older-trace",
+            )
+            store.append(
+                "module_status",
+                "academic_domain",
+                "academic_case",
                 module="ollama",
                 status="failed",
                 error_type="ProviderUnavailable",
@@ -1483,6 +1591,7 @@ class TestDaikoku(unittest.TestCase):
             status = store.operational_status()
 
         self.assertEqual(status["modules"]["ollama"]["status"], "failed")
+        self.assertNotIn("mistral", status["modules"])
         self.assertEqual(
             status["modules"]["ollama"]["error_hint"],
             "inicia Ollama y verifica OLLAMA_BASE_URL",
@@ -1519,6 +1628,8 @@ class TestDaikoku(unittest.TestCase):
         self.assertTrue(dashboard["quality"])
         self.assertTrue(dashboard["performance"])
         self.assertTrue(dashboard["telemetry"])
+        self.assertIn("metrics", dashboard["quality"]["summary"])
+        self.assertIn("end_to_end_latency", dashboard["performance"]["summary"])
 
     def test_dashboard_runtime_health_reads_safe_api_status(self):
         from io import BytesIO
@@ -1546,6 +1657,13 @@ class TestDaikoku(unittest.TestCase):
         with open(dashboard_path, "r", encoding="utf-8") as handle:
             dashboard_code = handle.read()
         self.assertNotIn("st.json", dashboard_code)
+        self.assertNotIn("st.line_chart", dashboard_code)
+        self.assertNotIn("trace_complete", dashboard_code)
+        self.assertIn("load_dashboard_data", dashboard_code)
+        self.assertIn("Precision@3", dashboard_code)
+        self.assertIn("Recall@3", dashboard_code)
+        self.assertIn("Throughput", dashboard_code)
+        self.assertIn("Latencia promedio por nodo", dashboard_code)
 
     def test_phase6_phase_evidence_files_are_available(self):
         evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "data", "evidence")
@@ -1612,8 +1730,9 @@ class TestDaikoku(unittest.TestCase):
 
         with open(os.path.join(root, "web", "dashboard.html"), "r", encoding="utf-8") as handle:
             html = handle.read()
-        self.assertIn("bootstrap", html.lower())
-        self.assertIn("chart.js", html.lower())
+        self.assertIn('name="viewport"', html)
+        self.assertIn("Estado actual y eficiencia", html)
+        self.assertNotIn("chart.js", html.lower())
 
     def test_phase8_hybrid_retrieval_and_reranking(self):
         store = VectorStore()
@@ -1876,6 +1995,7 @@ class TestDaikoku(unittest.TestCase):
         health_payload = health.json()
         self.assertIn("modules", health_payload)
         self.assertIn("last_task", health_payload)
+        self.assertIn(health_payload["llm_provider"], {"ollama", "mistral", "local"})
         self.assertIn("ollama_configured", health_payload)
         self.assertEqual(health_payload["ollama_model"], "qwen3:4b")
         self.assertNotIn("trace_id", repr(health_payload))
@@ -1985,21 +2105,18 @@ class TestDaikoku(unittest.TestCase):
         root = os.path.dirname(os.path.dirname(__file__))
         script = os.path.join(root, "tools", "run_demo_presentation.py")
         guion = os.path.join(root, "docs", "markdown", "guion_presentacion_ep3.md")
-        prompt = os.path.join(root, "docs", "markdown", "prompt_maestro_presentacion_ep3.md")
         self.assertTrue(os.path.exists(script))
         self.assertTrue(os.path.exists(guion))
-        self.assertTrue(os.path.exists(prompt))
 
         with open(guion, "r", encoding="utf-8") as handle:
-            script_text = handle.read()
-        with open(prompt, "r", encoding="utf-8") as handle:
-            prompt_text = handle.read()
-        self.assertIn("Duración objetivo:** máximo 7 minutos", script_text)
-        self.assertIn("HTTP 402", script_text)
-        self.assertIn("vuelva a cargarlo", script_text)
-        self.assertIn("No atribuyas a Ollama, Mistral o Gemini", prompt_text)
+            text = handle.read()
+        self.assertIn("10 minutos de exposición", text)
+        self.assertIn("8:30–10:00", text)
+        self.assertIn("Completar por estudiantes", text)
+        self.assertIn("Mistral", text)
+        self.assertIn("No mostrar", text)
 
-    def test_phase18_frontend_states_downloads_accessibility_and_security_headers(self):
+    def test_phase18_frontend_current_status_accessibility_and_security_headers(self):
         root = os.path.dirname(os.path.dirname(__file__))
         html_path = os.path.join(root, "web", "dashboard.html")
         js_path = os.path.join(root, "web", "dashboard.js")
@@ -2013,17 +2130,25 @@ class TestDaikoku(unittest.TestCase):
             nginx = handle.read()
 
         self.assertIn('name="viewport"', html)
-        self.assertIn('id="refreshEvidence"', html)
-        self.assertIn('id="downloadJson"', html)
-        self.assertIn('id="downloadCsv"', html)
+        self.assertIn('id="refreshStatus"', html)
+        self.assertIn("Estado actual y eficiencia", html)
+        self.assertIn("Eficiencia del agente", html)
+        self.assertIn('id="retrievalChart"', html)
+        self.assertIn('id="nodeLatencyChart"', html)
+        self.assertNotIn("downloadJson", html)
+        self.assertNotIn("chart.js", html.lower())
+        self.assertNotIn("traceFilter", html)
         self.assertIn('aria-live="polite"', html)
-        self.assertIn("downloadText", javascript)
-        self.assertIn("showUnavailable", javascript)
-        self.assertIn('typeof window.Chart === "undefined"', javascript)
+        self.assertIn("health.llm_provider", javascript)
+        self.assertIn("recentTask", javascript)
+        self.assertIn("phase2_metrics.json", javascript)
+        self.assertIn("phase3_generation.json", javascript)
+        self.assertIn("phase4_performance.json", javascript)
+        self.assertIn("Precision@3", javascript)
+        self.assertIn("Throughput", javascript)
+        self.assertIn("No se pudieron cargar las métricas guardadas", javascript)
+        self.assertNotIn("trace_complete", javascript)
         self.assertIn("return;", javascript)
-        self.assertIn("último resultado", javascript)
-        self.assertIn("fallos de módulos registrados", javascript)
-        self.assertIn("providerComparison?.comparisons", javascript)
         self.assertIn("Content-Security-Policy", nginx)
         self.assertIn("X-Frame-Options", nginx)
 

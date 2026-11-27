@@ -1742,6 +1742,7 @@ class DaikokuAgent:
             ollama_model=provider_status["ollama_model"],
             circuit=self.external_circuit,
         )
+        snapshot["llm_provider"] = provider_status["provider"]
         snapshot.update(self.trace_store.operational_status())
         return snapshot
 

@@ -17,3 +17,6 @@ mcp<2
 fastapi
 uvicorn[standard]
 cryptography
+pypdfium2
+pytesseract
+Pillow

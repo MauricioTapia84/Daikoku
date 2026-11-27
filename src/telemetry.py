@@ -94,10 +94,11 @@ class TraceStore:
         }
 
     def operational_status(self) -> dict:
-        modules = {}
+        modules_by_trace = {}
         latest_task = None
+        latest_task_trace_id = ""
         if not self.jsonl_path.exists():
-            return {"modules": modules, "last_task": latest_task}
+            return {"modules": {}, "last_task": latest_task}
 
         with self.jsonl_path.open("rb") as handle:
             handle.seek(0, 2)
@@ -113,7 +114,9 @@ class TraceStore:
             event = record.get("event")
             if event == "module_status":
                 module = str(record.get("module", "") or "")
-                if module:
+                trace_id = str(record.get("trace_id", "") or "")
+                if module and trace_id:
+                    modules = modules_by_trace.setdefault(trace_id, {})
                     modules[module] = {
                         "status": str(record.get("status", "unknown")),
                         "updated_at": record.get("timestamp_utc", ""),
@@ -121,6 +124,7 @@ class TraceStore:
                         "error_hint": record.get("error_hint"),
                     }
             elif event in {"task_progress", "task_completed", "task_failed"}:
+                latest_task_trace_id = str(record.get("trace_id", "") or "")
                 status = {
                     "task_progress": "in_progress",
                     "task_completed": "completed",
@@ -131,4 +135,7 @@ class TraceStore:
                     "status": status,
                     "updated_at": record.get("timestamp_utc", ""),
                 }
-        return {"modules": modules, "last_task": latest_task}
+        return {
+            "modules": modules_by_trace.get(latest_task_trace_id, {}),
+            "last_task": latest_task,
+        }

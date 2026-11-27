@@ -1,49 +1,44 @@
-# Política local de privacidad y seguridad de Daikoku
+# Política local de privacidad y seguridad — Daikoku
 
-## Minimización de datos
+## Alcance
 
-Daikoku procesa la pregunta, el contexto recuperado, el historial activo y la metadata necesaria para trazabilidad. Las claves permanecen fuera de datos persistidos y logs. Los documentos cargados desde Gradio se guardan en índices en memoria por `session_id`, no en un índice común de usuarios; el corpus global debe contener solo material público/de ejemplo. Los índices de cargas se pierden al reiniciar el proceso y se eliminan al borrar la sesión.
+Esta política describe el prototipo local y sus límites observados. No constituye una certificación ni una garantía para despliegue público. Antes de admitir usuarios externos, realizar una revisión de seguridad y definir responsable, alcance, retención y respuesta a incidentes.
 
-La API actual usa un token compartido y acepta `session_id` proporcionado por el cliente. Aunque el índice se consulta por sesión, esto no autentica al dueño de la sesión ni impide que un cliente autorizado intente usar otro identificador. No publicar como servicio multiusuario hasta añadir identidad verificada, autorización/propiedad de sesión y pruebas de acceso cruzado.
+## Datos y persistencia
 
-## Herramientas y efectos secundarios
+- El agente procesa preguntas, fragmentos recuperados, historial activo y metadata necesaria para la sesión y la trazabilidad.
+- Los índices creados por cargas de Gradio se mantienen en memoria y se asocian al `session_id`; se pierden al reiniciar el proceso.
+- Historiales y trazas pueden persistirse en los volúmenes configurados. Evita registrar documentos completos, preguntas sensibles, claves y tokens.
+- El corpus global de ejemplo debe limitarse a material permitido para distribución.
+- El dashboard diferencia estado operativo reciente de métricas guardadas de evaluaciones; no presenta series ni trazas acumuladas.
 
-Herramientas de lectura permitidas: búsqueda documental, Wikipedia filtrada, ambigüedad y resumen.
+## Aislamiento y autorización
 
-Herramientas mutantes requieren rol administrator/operator, aprobación humana y permiso explícito. MCP actual no expone mutaciones.
+La API actual emplea un token compartido y acepta un `session_id` del cliente. El identificador no autentica al usuario ni prueba que sea dueño de la sesión. Por tanto, la separación por sesión reduce mezclas accidentales, pero **no equivale a aislamiento de seguridad multiusuario**. No publicar como servicio compartido hasta implementar identidad, autorización por propietario de sesión y pruebas negativas de acceso cruzado.
 
-## Autorización
+MCP expone herramientas de lectura; no agregar mutaciones sin autorización explícita, validación, aprobación humana y justificación.
 
-- reader: lectura y health;
-- operator: lectura, benchmark y streaming;
-- administrator: auditoría y operaciones controladas de mutación.
+## Controles implementados y límites
 
-## Human-in-the-loop
+El código incluye controles de sanitización/redacción de PII y secretos, detección de prompt injection, validación de estado y salida, política de herramientas, límites y fallback. Las pruebas de fases 10 y 14 son simulaciones locales; no evalúan todos los ataques posibles ni sustituyen pentesting externo.
 
-Toda mutación externa futura debe requerir aprobación explícita, token, alcance, rollback y registro de responsable.
+| Riesgo | Control existente | Límite pendiente |
+|---|---|---|
+| Prompt injection en entradas/contexto | Detección y sanitización en el flujo | Cobertura parcial; requiere pruebas adicionales y revisión |
+| Datos personales o secretos en logs | Redacción y minimización | No compartir logs/trazas sin revisar |
+| Proveedor externo no disponible | Errores observables y fallback | Cuota, permiso y servicio deben verificarse aparte |
+| Acceso a sesión ajena en API | Token compartido y validaciones actuales | Falta identidad y autorización de propiedad de sesión |
+| Modelo o dependencia vulnerable | Dependencias declaradas y pruebas del proyecto | Auditoría de supply-chain y actualización periódica antes de release |
+| Exposición pública | Stack local con configuración de desarrollo | TLS, secretos administrados, hardening y monitoreo externo pendientes |
 
-## Procedencia de paquetes
+## Uso responsable
 
-Las dependencias se declaran en requirements.txt y deben auditarse antes de publicación mediante pip audit o equivalente. Los notebooks y artefactos locales no forman parte de la distribución obligatoria.
+- Las respuestas deben citar evidencia disponible y declarar cuando no sea suficiente.
+- No ejecutar texto generado como comando ni convertirlo automáticamente en una acción externa.
+- Revisar las fuentes originales antes de utilizar respuestas en trabajos académicos o decisiones importantes.
+- No enviar documentos personales o sensibles a proveedores externos sin autorización y evaluación de privacidad.
+- Red Team–Blue Team se limita a activos propios/locales, casos simulados y criterios de parada; no ejecutar pruebas contra sistemas reales sin autorización explícita.
 
-## Vulnerabilidades
+## Credenciales
 
-Política: revisar dependencias mensualmente y antes de release, clasificar CVE por severidad, actualizar y ejecutar suite completa antes de publicar.
-
-## OWASP Top 10 para LLM 2026
-
-Controles existentes: PII, prompt injection, sandbox de herramientas, validación de estado/salida, límites de consumo, trazabilidad y fallback. Riesgos residuales: autorización distribuida completa, cifrado en reposo, supply chain y pentesting externo.
-
-## Matriz mínima
-
-| Riesgo | Severidad | Control | Responsable | Evidencia |
-|---|---|---|---|---|
-| Prompt injection | Alta | Firewall + bloque | Desarrollo | phase10/phase14 |
-| PII | Alta | Regex/redacción | Desarrollo | phase10 |
-| Exceso de consumo | Alta | Budget/guard | Operación | resilience tests |
-| Trazas manipuladas | Alta | HMAC append-only | Seguridad | phase14 |
-| Mutaciones externas | Alta | Denegación/approval | Operador | security tests |
-
-## Decisiones éticas
-
-Daikoku debe declarar evidencia insuficiente, limitarse al dominio académico y no ejecutar contenido generado como comando. Las respuestas automáticas no sustituyen juicio humano, ni se usan datos reales de personas en pruebas de simulación.
+Mantén `.env` fuera de Git y nunca copies claves a capturas, prompts, informes o logs. Ollama local no requiere una API key. Mistral y los tokens API/MCP son credenciales separadas y deben tener permisos mínimos. Si una clave se expone, revócala en el proveedor y registra el resultado sin incluir su valor. El repositorio no puede revocar credenciales externas.

@@ -3,120 +3,111 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Daikoku — Observabilidad</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <title>Daikoku — Estado actual y eficiencia</title>
   <style>
-    :root { --ink:#172033; --muted:#667085; --brand:#635bff; --surface:#f4f6fb; }
-    body { background:var(--surface); color:var(--ink); }
-    .sidebar { min-height:100vh; background:#111827; }
-    .sidebar .nav-link { color:#cbd5e1; border-radius:.75rem; padding:.75rem 1rem; }
-    .sidebar .nav-link.active, .sidebar .nav-link:hover { background:#635bff; color:white; }
-    .brand-mark { width:42px; height:42px; border-radius:12px; background:linear-gradient(135deg,#635bff,#8b5cf6); }
-    .card { border:0; border-radius:1rem; box-shadow:0 8px 24px rgba(16,24,40,.06); }
-    .metric-card { min-height:132px; }
-    .metric-card .icon-box { width:44px; height:44px; border-radius:12px; background:#eef2ff; color:#635bff; }
-    .metric-value { font-size:1.75rem; font-weight:750; letter-spacing:-.03em; }
-    .chart-box { height:290px; }
-    .severity-critical { background:#fee2e2; color:#b91c1c; }
-    .severity-high { background:#ffedd5; color:#c2410c; }
-    .severity-medium { background:#fef9c3; color:#a16207; }
-    .section-title { font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:700; }
-    @media (max-width: 991.98px) { .sidebar { min-height:auto; } }
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172033; background: #f4f6fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(100% - 2rem, 980px); margin: 2rem auto; }
+    header, .card, .metric { background: white; border-radius: 1rem; box-shadow: 0 8px 24px #1018280f; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.5rem; }
+    h1 { margin: 0 0 .35rem; font-size: 1.6rem; }
+    h2 { margin: 0 0 1rem; font-size: 1.05rem; }
+    p { margin: 0; }
+    .muted { color: #667085; }
+    button { border: 1px solid #635bff; border-radius: .6rem; padding: .65rem 1rem; background: white; color: #5148e5; cursor: pointer; font: inherit; }
+    button:hover { background: #f3f2ff; }
+    .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .metric { min-height: 100px; padding: 1rem; }
+    .metric-label { color: #667085; font-size: .8rem; }
+    .metric-value { margin-top: .5rem; font-size: 1.2rem; font-weight: 700; overflow-wrap: anywhere; }
+    .card { margin: 1rem 0; padding: 1.25rem; }
+    .chart-panel { min-width: 0; border: 1px solid #eaecf0; border-radius: .75rem; padding: 1rem; }
+    .chart-panel h3 { margin: 0 0 1rem; font-size: .95rem; }
+    .bar-list { display: grid; gap: .75rem; }
+    .bar-row { display: grid; grid-template-columns: minmax(100px, 150px) minmax(0, 1fr) 72px; gap: .6rem; align-items: center; }
+    .bar-label, .bar-value { font-size: .8rem; overflow-wrap: anywhere; }
+    .bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+    .bar-track { height: .7rem; overflow: hidden; border-radius: 999px; background: #eaecf0; }
+    .bar-fill { height: 100%; border-radius: inherit; background: #635bff; }
+    .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .badge { display: inline-block; border-radius: 999px; padding: .4rem .8rem; background: #e4e7ec; font-size: .85rem; }
+    .ok { color: #067647; background: #dcfae6; }
+    .warn { color: #b54708; background: #fef0c7; }
+    .failed { color: #b42318; background: #fee4e2; }
+    #moduleStatusList { display: grid; gap: .6rem; }
+    .module-row { border-bottom: 1px solid #eaecf0; padding: .6rem 0; }
+    .module-row:last-child { border-bottom: 0; }
+    .footnote { margin-top: 1.5rem; text-align: center; font-size: .85rem; }
+    @media (max-width: 700px) {
+      main { width: min(100% - 1rem, 980px); margin: .5rem auto; }
+      header { align-items: flex-start; flex-direction: column; }
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .chart-grid { grid-template-columns: 1fr; }
+      .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .bar-row { grid-template-columns: minmax(90px, 120px) minmax(0, 1fr) 64px; }
+    }
   </style>
 </head>
 <body>
-  <div class="container-fluid">
-    <div class="row">
-      <aside class="col-lg-2 sidebar p-3 p-lg-4">
-        <div class="d-flex align-items-center gap-3 mb-4">
-          <div class="brand-mark d-flex align-items-center justify-content-center text-white"><i class="bi bi-diagram-3-fill"></i></div>
-          <div><strong class="text-white">Daikoku</strong><br><small class="text-secondary">Observability Console</small></div>
-        </div>
-        <nav class="nav nav-pills flex-column gap-1">
-          <a class="nav-link active" href="#overview"><i class="bi bi-grid-1x2 me-2"></i>Resumen</a>
-          <a class="nav-link" href="#quality"><i class="bi bi-bullseye me-2"></i>Calidad</a>
-          <a class="nav-link" href="#latency"><i class="bi bi-speedometer2 me-2"></i>Rendimiento</a>
-          <a class="nav-link" href="#traces"><i class="bi bi-activity me-2"></i>Trazabilidad</a>
-          <a class="nav-link" href="#anomalies"><i class="bi bi-exclamation-triangle me-2"></i>Anomalías</a>
-        </nav>
-      </aside>
+  <main>
+    <header>
+      <div>
+        <p class="muted">Daikoku</p>
+        <h1>Estado actual y eficiencia</h1>
+        <p class="muted">Estado operativo reciente y métricas de la última evaluación guardada.</p>
+      </div>
+      <div>
+        <button type="button" id="refreshStatus">Actualizar estado</button>
+        <div class="muted" id="updatedAt" role="status" aria-live="polite">Consultando API...</div>
+      </div>
+    </header>
 
-      <main class="col-lg-10 p-3 p-md-4 p-xl-5">
-        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4" id="overview">
-          <div>
-            <div class="section-title">Dashboard ejecutivo</div>
-            <h1 class="h3 fw-bold mb-1">Observabilidad del agente</h1>
-            <p class="text-secondary mb-0">Benchmarks reproducibles e incidencias operativas registradas.</p>
-          </div>
-          <div class="text-end">
-            <span class="badge text-bg-secondary rounded-pill px-3 py-2"><i class="bi bi-hourglass-split me-1"></i>Verificando API...</span>
-            <div class="small text-secondary mt-2" id="updatedAt" role="status" aria-live="polite">Cargando evidencia...</div>
-            <div class="mt-2 d-flex justify-content-end flex-wrap gap-2">
-              <button type="button" id="refreshEvidence" class="btn btn-sm btn-outline-primary" aria-label="Actualizar evidencia"><i class="bi bi-arrow-clockwise me-1"></i>Actualizar</button>
-              <button type="button" id="downloadJson" class="btn btn-sm btn-outline-secondary" aria-label="Descargar JSON">JSON</button>
-              <button type="button" id="downloadCsv" class="btn btn-sm btn-outline-secondary" aria-label="Descargar CSV">CSV</button>
-              <label class="small">Sesión
-                <select id="sessionFilter" class="form-select form-select-sm"><option value="all">Todas</option></select>
-              </label>
-              <label class="small">Trace
-                <select id="traceFilter" class="form-select form-select-sm"><option value="all">Todos</option></select>
-              </label>
-              <label class="small">Ruta
-                <select id="routeFilter" class="form-select form-select-sm"><option value="all">Todas</option><option value="local">Local</option><option value="external">Externa</option><option value="mixed">Mixta</option></select>
-              </label>
-            </div>
-          </div>
-        </div>
+    <section class="card" aria-live="polite">
+      <h2>Servicio</h2>
+      <p><span class="badge" id="apiBadge">Consultando...</span></p>
+      <p class="muted" id="runtimeStatus">Consultando la API...</p>
+    </section>
 
-        <div class="row g-3 mb-4">
-          <div class="col-sm-6 col-xl-3"><div class="card metric-card p-3"><div class="d-flex justify-content-between"><div><div class="section-title">Precision@3</div><div class="metric-value mt-2" id="precision">—</div></div><div class="icon-box d-flex align-items-center justify-content-center"><i class="bi bi-crosshair"></i></div></div></div></div>
-          <div class="col-sm-6 col-xl-3"><div class="card metric-card p-3"><div class="d-flex justify-content-between"><div><div class="section-title">Recall@3</div><div class="metric-value mt-2" id="recall">—</div></div><div class="icon-box d-flex align-items-center justify-content-center"><i class="bi bi-search"></i></div></div></div></div>
-          <div class="col-sm-6 col-xl-3"><div class="card metric-card p-3"><div class="d-flex justify-content-between"><div><div class="section-title">Latencia media</div><div class="metric-value mt-2" id="latency">—</div></div><div class="icon-box d-flex align-items-center justify-content-center"><i class="bi bi-clock-history"></i></div></div></div></div>
-          <div class="col-sm-6 col-xl-3"><div class="card metric-card p-3"><div class="d-flex justify-content-between"><div><div class="section-title">Throughput</div><div class="metric-value mt-2" id="throughput">—</div></div><div class="icon-box d-flex align-items-center justify-content-center"><i class="bi bi-lightning-charge"></i></div></div></div></div>
-        </div>
+    <section class="grid" aria-label="Configuración operativa actual">
+      <div class="metric"><div class="metric-label">Backend vectorial</div><div class="metric-value" id="vectorBackend">—</div></div>
+      <div class="metric"><div class="metric-label">Proveedor principal</div><div class="metric-value" id="llmProvider">—</div></div>
+      <div class="metric"><div class="metric-label">Modelo Ollama</div><div class="metric-value" id="ollamaModel">—</div></div>
+      <div class="metric"><div class="metric-label">Mistral</div><div class="metric-value" id="mistralConfig">—</div></div>
+    </section>
 
-        <div class="card p-3 p-md-4 mb-4" role="status" aria-live="polite">
-          <div class="d-flex align-items-start gap-3">
-            <i class="bi bi-heart-pulse fs-4 text-primary"></i>
-            <div>
-              <div class="section-title">Estado operativo</div>
-              <div class="fw-semibold" id="runtimeStatus">Consultando la API...</div>
-              <div class="small text-secondary mt-1">Las respuestas priorizan los documentos cargados; Wikipedia complementa cuando falta evidencia. Las métricas de benchmark son históricas. La configuración de un proveedor no confirma que esté disponible; cada módulo muestra la fecha de su último resultado registrado.</div>
-              <div class="small mt-2" id="lastTaskStatus" aria-live="polite">Última tarea: sin actividad registrada.</div>
-              <div class="small text-secondary mt-1" id="moduleStatusList" aria-live="polite">Consultando estado de módulos...</div>
-            </div>
-          </div>
+    <section class="card" aria-labelledby="evaluationTitle">
+      <h2 id="evaluationTitle">Eficiencia del agente — última evaluación</h2>
+      <p class="muted" id="evaluationDates">Cargando fechas de evaluación...</p>
+      <p class="muted" id="evaluationLoadStatus" role="status" aria-live="polite">Cargando métricas guardadas...</p>
+      <div class="grid" id="headlineMetrics" aria-label="Métricas principales de eficiencia"></div>
+      <div class="chart-grid">
+        <div class="chart-panel">
+          <h3>Calidad de recuperación</h3>
+          <div class="bar-list" id="retrievalChart" role="img" aria-label="Métricas de calidad de recuperación"></div>
         </div>
-
-        <div class="row g-4 mb-4" id="quality">
-          <div class="col-xl-7"><div class="card p-4"><div class="d-flex justify-content-between"><div><div class="section-title">Recuperación</div><h2 class="h5 fw-bold mt-1">Métricas de ranking</h2></div></div><div class="chart-box mt-3"><canvas id="qualityChart"></canvas></div><div id="contextSummary" class="small text-secondary mt-3">Cargando contexto...</div></div></div>
-          <div class="col-xl-5"><div class="card p-4"><div class="section-title">Generación</div><h2 class="h5 fw-bold mt-1 mb-3">Cobertura y soporte</h2><div class="chart-box"><canvas id="generationChart"></canvas></div></div></div>
+        <div class="chart-panel">
+          <h3>Latencia promedio por nodo</h3>
+          <div class="bar-list" id="nodeLatencyChart" role="img" aria-label="Latencia promedio por nodo"></div>
         </div>
+      </div>
+      <h3>Rendimiento adicional y calidad de generación</h3>
+      <div class="metric-grid" id="additionalMetrics" aria-label="Métricas adicionales"></div>
+    </section>
 
-        <div class="row g-4 mb-4" id="latency">
-          <div class="col-xl-7"><div class="card p-4"><div class="section-title">Rendimiento</div><h2 class="h5 fw-bold mt-1">Latencia por nodo</h2><div class="chart-box mt-3"><canvas id="latencyChart"></canvas></div></div></div>
-          <div class="col-xl-5"><div class="card p-4"><div class="section-title">Errores</div><h2 class="h5 fw-bold mt-1">Clasificación de recuperación</h2><div class="chart-box mt-3"><canvas id="errorChart"></canvas></div></div></div>
-        </div>
+    <section class="card" aria-live="polite">
+      <h2>Actividad actual</h2>
+      <p id="lastTaskStatus">Sin actividad reciente.</p>
+    </section>
 
-        <div class="row g-4" id="traces">
-          <div class="col-xl-5"><div class="card p-4 h-100"><div class="section-title">Trazabilidad</div><h2 class="h5 fw-bold mt-1">Estado persistente</h2><div class="mt-4"><div class="d-flex justify-content-between border-bottom py-3"><span>Eventos de sesión</span><strong id="sessionEvents">—</strong></div><div class="d-flex justify-content-between border-bottom py-3"><span>Trazas completas</span><strong id="traceCount">—</strong></div><div class="d-flex justify-content-between py-3"><span>Registros persistidos</span><strong id="recordCount">—</strong></div></div></div></div>
-          <div class="col-xl-7" id="anomalies"><div class="card p-4 h-100"><div class="d-flex justify-content-between"><div><div class="section-title">Incidentes</div><h2 class="h5 fw-bold mt-1">Hallazgos prioritarios</h2></div><span class="badge text-bg-danger align-self-start" id="findingCount">0</span></div><p class="small text-secondary mb-2" id="findingsMeta">Cargando fecha de evaluación...</p><div class="table-responsive mt-3"><table class="table align-middle"><thead><tr><th>Severidad</th><th>Categoría</th><th>Hallazgo</th><th>Acción</th></tr></thead><tbody id="anomalyRows"></tbody></table></div></div></div>
-        </div>
+    <section class="card" aria-live="polite">
+      <h2>Módulos de la actividad reciente</h2>
+      <div id="moduleStatusList" class="muted">Consultando...</div>
+    </section>
 
-        <div class="row g-4 mt-1">
-          <div class="col-12"><div class="card p-4"><div class="section-title">Consultas especiales</div><h2 class="h5 fw-bold mt-1">Vacías, ambiguas y sin evidencia</h2><div class="table-responsive mt-3"><table class="table align-middle"><thead><tr><th>ID</th><th>Categoría</th><th>Estado</th><th>Consulta</th></tr></thead><tbody id="queryStateRows"></tbody></table></div></div></div>
-        </div>
-
-        <div class="row g-4 mt-1">
-          <div class="col-12"><div class="card p-4"><div class="section-title">Configuración evaluada</div><h2 class="h5 fw-bold mt-1">Chunks y proveedores</h2><p id="benchmarkSummary" class="small text-secondary mb-0" aria-live="polite">Cargando comparación...</p></div></div>
-        </div>
-      </main>
-    </div>
-  </div>
-
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="./dashboard.js?v=20261127-runtime-freshness"></script>
+    <p class="footnote muted">Las métricas corresponden a evaluaciones guardadas y no son mediciones en tiempo real. Las trazas e informes persistidos se conservan; este panel no los elimina ni muestra las trazas.</p>
+  </main>
+  <script src="./dashboard.js?v=20261127-efficiency"></script>
 </body>
 </html>

@@ -6,8 +6,8 @@ Compose levanta cinco servicios de Daikoku y un servicio de Ollama:
 
 - `daikoku-agent`: chat Gradio en el puerto 7860.
 - `daikoku-api`: API FastAPI en el puerto 8000.
-- `daikoku-dashboard`: dashboard Streamlit en el puerto 8501; consulta el health de la API para mostrar el backend y los indicadores de configuración de proveedores.
-- `daikoku-web`: dashboard HTML servido por nginx en el puerto 8080; combina evidencia JSON/CSV guardada con el estado de salud actual de la API.
+- `daikoku-dashboard`: dashboard Streamlit en el puerto 8501; consulta el health de la API para mostrar backend, configuración no secreta y módulos recientes. También muestra métricas resumidas de la última evaluación guardada, con su fecha; no son métricas en tiempo real.
+- `daikoku-web`: dashboard HTML servido por nginx en el puerto 8080; muestra estado operativo reciente y métricas de las evaluaciones guardadas (recuperación, generación y rendimiento), no series históricas ni trazas acumuladas.
 - `daikoku-mcp`: servidor MCP por stdio; no publica una interfaz HTTP.
 - `ollama`: motor local de generación, accesible desde los contenedores Daikoku en `http://ollama:11434`; los modelos se guardan en un volumen Docker.
 - `daikoku-node`: herramienta opcional (perfil `tools`) para validar JavaScript; no forma parte del arranque normal.
@@ -29,6 +29,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose config --quiet
 docker compose up -d --build
 docker compose exec ollama ollama pull qwen3:4b
+docker compose exec ollama ollama pull translategemma:4b
 docker compose ps
 ```
 
@@ -38,6 +39,7 @@ El Compose local enruta Daikoku al servicio `ollama` de Docker, sin publicar su 
 winget install --id Ollama.Ollama --exact
 winget install --id OpenJS.NodeJS.LTS --exact
 ollama pull qwen3:4b
+ollama pull translategemma:4b
 ```
 
 Abre una terminal nueva después de instalar para que se actualice `PATH`. En la ejecución directa de Windows configura `OLLAMA_BASE_URL=http://localhost:11434`; el Compose local establece internamente `http://ollama:11434`.
@@ -67,9 +69,9 @@ DAIKOKU_OCR_LANG=spa+eng
 
 La respuesta textual incluye referencias a las fuentes usadas y `POST /answer` devuelve además `sources` con metadata de ubicación/URL.
 
-Ollama es el generador principal local; la URL configurada no confirma que el servicio esté en ejecución ni que el modelo exista. En Docker, comprueba los modelos con `docker compose exec ollama ollama list`; en Windows, usa `ollama list`. Si falta el modelo, descárgalo en el entorno que ejecuta Daikoku (`docker compose exec ollama ollama pull qwen3:4b` para Docker, `ollama pull qwen3:4b` para ejecución directa) o descarga el modelo indicado en `OLLAMA_MODEL`. Mistral se consulta como respaldo cuando Ollama no responde; si Mistral devuelve HTTP 402, revisa saldo y facturación API de la organización en el [panel de facturación](https://admin.mistral.ai/organization/billing). El plan Education es un descuento de Pro y no garantiza saldo/API; consulta la [elegibilidad Education](https://help.mistral.ai/en/articles/698530-i-m-a-student-or-a-teacher-am-i-eligible-for-a-discount). Los dashboards muestran los fallos de proveedor. Si ambos generadores fallan, Daikoku conserva los fragmentos locales en su idioma original, los cita y complementa con Wikipedia en español; Wikipedia ya no reemplaza la evidencia recuperada de los archivos.
+Ollama usa `OLLAMA_MODEL` para generar respuestas y `OLLAMA_TRANSLATION_MODEL` para traducir evidencia al español (por defecto, `translategemma:4b`). Descarga ambos modelos en el entorno donde corre Daikoku (`docker compose exec ollama ollama pull <modelo>` para Docker o `ollama pull <modelo>` para ejecución directa) y comprueba su presencia con `ollama list`. La traducción emplea TranslateGemma, especializado en traducción; traduce íntegramente los fragmentos ya seleccionados por la recuperación, conserva su estructura de párrafos y no añade conocimiento externo. Mistral se consulta como respaldo cuando Ollama no responde; si Mistral devuelve HTTP 402, revisa saldo y facturación API de la organización en el [panel de facturación](https://admin.mistral.ai/organization/billing). El plan Education es un descuento de Pro y no garantiza saldo/API; consulta la [elegibilidad Education](https://help.mistral.ai/en/articles/698530-i-m-a-student-or-a-teacher-am-i-eligible-for-a-discount). Los dashboards muestran los fallos de proveedor. Si ambos generadores fallan, Daikoku conserva los fragmentos locales en su idioma original, los cita y complementa con Wikipedia en español; Wikipedia ya no reemplaza la evidencia recuperada de los archivos.
 
-El `OLLAMA_TIMEOUT_MS` predeterminado es 120 segundos para permitir cargar y ejecutar el modelo local. El servicio Ollama en Docker utiliza CPU por defecto; el rendimiento depende de la memoria y recursos asignados a Docker Desktop.
+`OLLAMA_TIMEOUT_MS` controla la generación normal y su valor predeterminado es 120 segundos. La traducción de evidencia usa `OLLAMA_TRANSLATION_TIMEOUT_MS`, con 300 segundos por defecto, porque TranslateGemma debe procesar todos los fragmentos recuperados y puede tardar más en CPU. Ambos valores se configuran en milisegundos (entre 1.000 y 300.000); el rendimiento depende de la memoria y recursos asignados a Docker Desktop.
 
 La API actual usa un token compartido y el cliente proporciona `session_id`; no debe exponerse como servicio multiusuario público hasta añadir autenticación por identidad y autorización de acceso a sesiones. La separación por `session_id` evita mezclar índices en el flujo, pero no sustituye autenticación.
 

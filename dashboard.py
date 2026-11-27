@@ -1,4 +1,3 @@
-import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -11,256 +10,207 @@ from src.dashboard_data import load_api_health, load_dashboard_data
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-
-def _parse_timestamp(value: object) -> datetime | None:
-    if not isinstance(value, str) or not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed
+_COMPLETED_TASK_FRESHNESS_SECONDS = 300
+_RUNNING_TASK_FRESHNESS_SECONDS = 120
 
 
 def _format_timestamp(value: object) -> str:
-    parsed = _parse_timestamp(value)
-    return parsed.astimezone().strftime("%Y-%m-%d %H:%M:%S %Z") if parsed else "sin fecha"
+    if not isinstance(value, str) or not value:
+        return "sin fecha"
+    try:
+        timestamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return "sin fecha"
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=timezone.utc)
+    return timestamp.astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
 
 
-st.set_page_config(page_title="Daikoku Observabilidad", page_icon="DA", layout="wide")
-st.title("Daikoku — Dashboard de observabilidad")
-st.caption("Evidencia histórica de recuperación, generación y rendimiento; estado de API en vivo.")
+def _recent_task(task: dict | None) -> dict | None:
+    if not task or not task.get("task") or not task.get("updated_at"):
+        return None
+    try:
+        updated = datetime.fromisoformat(str(task["updated_at"]).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if updated.tzinfo is None:
+        updated = updated.replace(tzinfo=timezone.utc)
+    age_seconds = (datetime.now(timezone.utc) - updated.astimezone(timezone.utc)).total_seconds()
+    freshness_limit = (
+        _RUNNING_TASK_FRESHNESS_SECONDS
+        if task.get("status") == "in_progress"
+        else _COMPLETED_TASK_FRESHNESS_SECONDS
+    )
+    return task if 0 <= age_seconds <= freshness_limit else None
 
-data = load_dashboard_data()
-quality = data["quality"].get("summary", {})
-performance = data["performance"].get("summary", {})
-telemetry = data["telemetry"]
-generation = data["generation"].get("summary", {})
 
-metrics = quality.get("metrics", {})
+st.set_page_config(page_title="Daikoku — Estado actual", page_icon="DA", layout="wide")
+st.title("Daikoku — Estado actual y eficiencia")
 st.caption(
-    "Evidencia generada: "
-    f"recuperación {_format_timestamp(quality.get('summary', {}).get('generated_at_utc'))} · "
-    f"rendimiento {_format_timestamp(performance.get('generated_at_utc'))} · "
-    f"generación {_format_timestamp(generation.get('generated_at_utc'))}. "
-    "Estos resultados no son métricas en tiempo real."
+    "Estado operativo reciente y métricas resumidas de la última evaluación guardada. "
+    "No se muestran series históricas ni trazas acumuladas."
 )
 
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Precision@3", f'{metrics.get("precision_at_3", {}).get("mean", 0):.4f}')
-c2.metric("Recall@3", f'{metrics.get("recall_at_3", {}).get("mean", 0):.4f}')
-c3.metric("Latencia end-to-end", f'{performance.get("end_to_end_latency", {}).get("mean_ms", 0):.1f} ms')
-c4.metric("Throughput", f'{performance.get("throughput_queries_per_second", 0):.3f} q/s')
+if st.button("Actualizar estado"):
+    st.rerun()
 
-st.divider()
-
-left, right = st.columns(2)
-
-with left:
-    st.subheader("Calidad de recuperación")
-    ranking_names = ["precision_at_3", "recall_at_3", "mrr", "ndcg_at_3", "context_relevance"]
-    ranking_rows = []
-    for name in ranking_names:
-        value = metrics.get(name, {}).get("mean", 0)
-        ranking_rows.append({"métrica": name, "media": float(value)})
-    st.bar_chart(ranking_rows, x="métrica", y="media", height=320)
-
-    st.subheader("Errores de recuperación")
-    error_counts = quality.get("error_counts", {})
-    if error_counts:
-        st.bar_chart([{"tipo": key, "cantidad": value} for key, value in error_counts.items()], x="tipo", y="cantidad", height=260)
-    else:
-        st.info("No hay datos de error en la evidencia actual.")
-
-with right:
-    st.subheader("Latencia por nodo")
-    node_latency = performance.get("node_latency", {})
-    if node_latency:
-        rows = [{"nodo": name, "media_ms": values.get("mean_ms", 0)} for name, values in node_latency.items()]
-        st.bar_chart(rows, x="nodo", y="media_ms", height=320)
-    else:
-        st.info("Ejecute Phase 4 para generar latencias por nodo.")
-
-    st.subheader("Calidad de generación")
-    generation_metrics = {
-        "Cobertura": generation.get("coverage_mean", 0),
-        "Soporte": generation.get("supported_ratio_mean", 0),
-        "Respuestas evasivas": generation.get("evasive_count", 0),
-    }
-    st.dataframe([{"métrica": key, "valor": value} for key, value in generation_metrics.items()], use_container_width=True)
-
-st.divider()
-st.subheader("Trazabilidad persistente")
-telemetry_summary = telemetry.get("telemetry_summary", {})
-trace_ids = telemetry.get("trace_complete", {})
-
-m1, m2, m3 = st.columns(3)
-m1.metric("Eventos de sesión", telemetry.get("session_event_count", 0))
-m2.metric("Trazas", telemetry.get("trace_count", 0))
-m3.metric("Registros persistidos", telemetry_summary.get("record_count", 0))
-
-if trace_ids:
-    rows = []
-    for trace_id, trace in trace_ids.items():
-        rows.append({
-            "trace_id": trace_id,
-            "eventos": trace.get("record_count", 0),
-            "node_latency": trace.get("has_node_latency", False),
-            "finalizer": trace.get("has_finalizer", False),
-        })
-    st.dataframe(rows, use_container_width=True)
-else:
-    st.info("Ejecute Phase 5 para generar una traza persistida.")
-
-st.divider()
-st.subheader("Evidencia disponible")
-anomalies = data.get("anomalies", {})
-evidence_rows = [
-    {"Fase": "1–2", "Artefacto": "Calidad y ground-truth", "Estado": "Disponible" if quality else "Pendiente"},
-    {"Fase": "3", "Artefacto": "Generación y citas", "Estado": "Disponible" if generation else "Pendiente"},
-    {"Fase": "4", "Artefacto": "Latencia y recursos", "Estado": "Disponible" if performance else "Pendiente"},
-    {"Fase": "5", "Artefacto": "Trazas JSONL", "Estado": "Disponible" if telemetry else "Pendiente"},
-    {"Fase": "7", "Artefacto": "Anomalías", "Estado": "Disponible" if anomalies else "Pendiente"},
-]
-st.dataframe(evidence_rows, use_container_width=True)
-
-# Controles operativos y filtros reproducibles
-st.sidebar.header("Filtros operativos")
-provider_status = "local/fallback"
-if telemetry:
-    provider_status = telemetry.get("provider", "local/fallback")
-
-session_ids = sorted({str(session_id) for session_id in (telemetry.get("sessions", {}) if isinstance(telemetry, dict) else {})})
-selected_session = st.sidebar.selectbox("Sesión", ["Todas"] + session_ids) if session_ids else "Todas"
-trace_ids = sorted(str(trace_id) for trace_id in telemetry.get("trace_complete", {}).keys() if trace_id)
-selected_trace = st.sidebar.selectbox("Trace", ["Todos"] + trace_ids) if trace_ids else "Todos"
-
-st.sidebar.caption("Ruta")
-route_filter = st.sidebar.multiselect("Ruta", ["local", "externa", "mixta"], default=[])
-result_filter = st.sidebar.multiselect("Resultado", ["con evidencia", "parcial", "sin evidencia"], default=[])
-
-st.sidebar.subheader("Estado en vivo")
 runtime = load_api_health()
-if runtime:
-    st.sidebar.metric("API", str(runtime.get("status", "desconocido")))
-    st.sidebar.caption(f"Backend vectorial: {runtime.get('vector_backend', 'desconocido')}")
-    st.sidebar.caption(f"Proveedor configurado: {os.getenv('DAIKOKU_LLM_PROVIDER', 'ollama')}")
-    st.sidebar.caption(
-        f"Ollama: {'URL configurada' if runtime.get('ollama_configured') else 'sin configurar'} "
-        f"· modelo {runtime.get('ollama_model', 'sin definir')}"
+if runtime is None:
+    st.error("No se pudo consultar la API. El estado operativo actual no está disponible.")
+    runtime = {}
+
+now = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
+st.caption(f"Consultado: {now}")
+
+provider = str(runtime.get("llm_provider", "desconocido")).lower()
+ollama_model = str(runtime.get("ollama_model", "sin definir"))
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("API", str(runtime.get("status", "desconocido")))
+c2.metric("Backend vectorial", str(runtime.get("vector_backend", "desconocido")))
+c3.metric("Proveedor principal", provider)
+c4.metric("Modelo Ollama", ollama_model)
+
+data = load_dashboard_data()
+quality = data.get("quality", {}).get("summary", {})
+performance = data.get("performance", {}).get("summary", {})
+generation = data.get("generation", {}).get("summary", {})
+quality_metrics = quality.get("metrics", {})
+end_to_end = performance.get("end_to_end_latency", {})
+
+st.subheader("Eficiencia del agente — última evaluación")
+st.caption(
+    "Evaluaciones guardadas: "
+    f"recuperación {_format_timestamp(quality.get('generated_at_utc'))} · "
+    f"rendimiento {_format_timestamp(performance.get('generated_at_utc'))} · "
+    f"generación {_format_timestamp(generation.get('generated_at_utc'))}. "
+    "No son mediciones en tiempo real."
+)
+metric_columns = st.columns(4)
+precision = quality_metrics.get("precision_at_3", {}).get("mean")
+recall = quality_metrics.get("recall_at_3", {}).get("mean")
+latency = end_to_end.get("mean_ms")
+throughput = performance.get("throughput_queries_per_second")
+metric_columns[0].metric("Precision@3", f"{precision:.4f}" if isinstance(precision, (int, float)) else "s/e")
+metric_columns[1].metric("Recall@3", f"{recall:.4f}" if isinstance(recall, (int, float)) else "s/e")
+metric_columns[2].metric("Latencia end-to-end", f"{latency:.1f} ms" if isinstance(latency, (int, float)) else "s/e")
+metric_columns[3].metric("Throughput", f"{throughput:.3f} q/s" if isinstance(throughput, (int, float)) else "s/e")
+
+quality_columns = st.columns(2)
+with quality_columns[0]:
+    st.markdown("**Calidad de recuperación**")
+    ranking_names = ("precision_at_3", "recall_at_3", "mrr", "ndcg_at_3", "context_relevance")
+    ranking_rows = [
+        {"métrica": name, "media": float(quality_metrics[name]["mean"])}
+        for name in ranking_names
+        if isinstance(quality_metrics.get(name), dict)
+        and isinstance(quality_metrics[name].get("mean"), (int, float))
+    ]
+    if ranking_rows:
+        st.bar_chart(ranking_rows, x="métrica", y="media", height=280)
+    else:
+        st.info("No hay métricas de recuperación guardadas.")
+
+with quality_columns[1]:
+    st.markdown("**Latencia promedio por nodo**")
+    node_latency = performance.get("node_latency", {})
+    node_rows = [
+        {"nodo": name, "media_ms": float(values["mean_ms"])}
+        for name, values in node_latency.items()
+        if isinstance(values, dict) and isinstance(values.get("mean_ms"), (int, float))
+    ]
+    if node_rows:
+        st.bar_chart(node_rows, x="nodo", y="media_ms", height=280)
+    else:
+        st.info("No hay métricas de latencia por nodo guardadas.")
+
+additional_columns = st.columns(2)
+with additional_columns[0]:
+    st.markdown("**Rendimiento adicional**")
+    retrieval_latency = performance.get("retrieval_latency", {})
+    additional_metrics = st.columns(2)
+    additional_metrics[0].metric(
+        "Recuperación promedio",
+        f"{retrieval_latency['mean_ms']:.2f} ms"
+        if isinstance(retrieval_latency.get("mean_ms"), (int, float))
+        else "s/e",
     )
-    st.sidebar.caption(f"Mistral: {'clave presente' if runtime.get('mistral_configured') else 'sin clave'}")
-    st.sidebar.caption("La URL de Ollama no confirma que el servicio esté en ejecución ni que el modelo exista.")
-    st.sidebar.caption("La clave Mistral presente no confirma permisos, facturación ni cuota disponibles.")
-    st.sidebar.caption("Wikipedia se consulta como respaldo cuando la evidencia local no basta.")
-    modules = runtime.get("modules", {})
-    st.sidebar.subheader("Estado de módulos")
-    st.sidebar.caption("Cada módulo muestra su último resultado registrado, no una prueba de conectividad en vivo.")
-    if modules:
-        for module, detail in sorted(modules.items()):
-            status = str(detail.get("status", "desconocido"))
-            error = f" ({detail['error_type']})" if detail.get("error_type") else ""
-            hint = f" — {detail['error_hint']}" if detail.get("error_hint") else ""
-            label = "Gemini (histórico)" if module == "gemini" else module
-            timestamp = _format_timestamp(detail.get("updated_at"))
-            message = f"{label}: {status}{error}{hint} · último resultado {timestamp}"
-            if status == "failed":
-                st.sidebar.error(message)
-            elif status in {"empty", "unconfigured"}:
-                st.sidebar.warning(message)
-            else:
-                st.sidebar.caption(message)
-    else:
-        st.sidebar.caption("Aún no hay resultados recientes de módulos.")
-    last_task = runtime.get("last_task")
-    if last_task:
-        task_status = str(last_task.get("status", "desconocido"))
-        task_updated = _parse_timestamp(last_task.get("updated_at"))
-        if (
-            task_status == "in_progress"
-            and task_updated
-            and (datetime.now(timezone.utc) - task_updated.astimezone(timezone.utc)).total_seconds() > 120
-        ):
-            task_status = "sin actualización reciente"
-        st.sidebar.caption(
-            f"Última tarea ({task_status}): {last_task.get('task', '')} · "
-            f"{_format_timestamp(last_task.get('updated_at'))}"
-        )
-else:
-    st.sidebar.warning("API no disponible; se muestran las métricas de evidencia guardadas.")
+    additional_metrics[1].metric(
+        "Recuperación p95",
+        f"{retrieval_latency['p95_ms']:.2f} ms"
+        if isinstance(retrieval_latency.get("p95_ms"), (int, float))
+        else "s/e",
+    )
+    additional_metrics = st.columns(2)
+    additional_metrics[0].metric(
+        "Latencia end-to-end mediana",
+        f"{end_to_end['median_ms']:.1f} ms"
+        if isinstance(end_to_end.get("median_ms"), (int, float))
+        else "s/e",
+    )
+    additional_metrics[1].metric(
+        "Latencia end-to-end p95",
+        f"{end_to_end['p95_ms']:.1f} ms"
+        if isinstance(end_to_end.get("p95_ms"), (int, float))
+        else "s/e",
+    )
 
-st.divider()
-st.subheader("Hallazgos del benchmark")
-anomaly_summary = anomalies.get("summary", {})
-anomaly_timestamp = anomaly_summary.get("generated_at_utc")
-if anomaly_timestamp:
-    try:
-        parsed_timestamp = datetime.fromisoformat(anomaly_timestamp.replace("Z", "+00:00"))
-    except ValueError:
-        st.warning("La fecha del informe de anomalías no tiene un formato válido.")
-    else:
-        if parsed_timestamp.tzinfo is None:
-            parsed_timestamp = parsed_timestamp.replace(tzinfo=timezone.utc)
-        age_hours = (
-            datetime.now(timezone.utc) - parsed_timestamp.astimezone(timezone.utc)
-        ).total_seconds() / 3600
-        label = (
-            f"Evaluación del {parsed_timestamp.astimezone().strftime('%Y-%m-%d %H:%M %Z')}. "
-            "Los hallazgos son históricos y no equivalen a alertas en vivo."
-            if age_hours > 24
-            else f"Evaluación del {parsed_timestamp.astimezone().strftime('%Y-%m-%d %H:%M %Z')}; "
-            "el estado operativo en vivo se muestra por separado."
-        )
-        st.caption(label)
-else:
-    st.warning("El informe de anomalías no tiene fecha de evaluación.")
-findings = anomalies.get("findings", [])
-if findings:
-    current_recommendations = {
-        "retrieval_miss": "Revisar las consultas y chunks esperados que fallaron; la búsqueda híbrida y el reranking ya están implementados.",
-        "partial_context": "Revisar los casos parciales del benchmark y ajustar chunking o ranking solo si la evidencia lo confirma.",
-    }
-    st.dataframe([
-        {
-            "severidad": item.get("severity", "—"),
-            "categoría": item.get("category", "—"),
-            "hallazgo": item.get("anomaly", "—"),
-            "valor": item.get("count", item.get("value_ms", item.get("node", "—"))),
-            "acción": current_recommendations.get(
-                item.get("anomaly"),
-                item.get("recommendation", "—"),
-            ),
-        }
-        for item in findings
-    ], use_container_width=True)
-else:
-    st.success("El último benchmark no registró hallazgos.")
+with additional_columns[1]:
+    st.markdown("**Calidad de generación**")
+    generation_metrics = st.columns(3)
+    coverage = generation.get("coverage_mean")
+    generation_metrics[0].metric("Cobertura", f"{coverage:.1%}" if isinstance(coverage, (int, float)) else "s/e")
+    support = generation.get("supported_ratio_mean")
+    generation_metrics[1].metric("Soporte", f"{support:.1%}" if isinstance(support, (int, float)) else "s/e")
+    generation_metrics[2].metric("Respuestas evasivas", str(generation.get("evasive_count", "s/e")))
 
-phase2_runs = data["quality"].get("runs", [])
-if phase2_runs:
-    st.subheader("Evolución temporal por ejecución")
-    evolution_rows = []
-    for run in sorted({int(row.get("run", 0)) for row in phase2_runs}):
-        run_rows = [row for row in phase2_runs if int(row.get("run", 0)) == run]
-        if not run_rows:
-            continue
-        evolution_rows.append({
-            "run": run,
-            "precision": sum(float(row.get("precision_at_3", 0)) for row in run_rows) / len(run_rows),
-            "recall": sum(float(row.get("recall_at_3", 0)) for row in run_rows) / len(run_rows),
-            "latencia_ms": sum(float(row.get("latency_ms", 0)) for row in run_rows) / len(run_rows),
-        })
-    st.line_chart(evolution_rows, x="run", y=["precision", "recall", "latencia_ms"], height=300)
-else:
-    st.info("No hay ejecuciones repetidas disponibles para evolución temporal.")
+executions = data.get("performance", {}).get("executions", [])
+if executions:
+    avg_context = sum(int(row.get("retrieved_count", 0)) for row in executions) / len(executions)
+    avg_answer = sum(int(row.get("answer_length", 0)) for row in executions) / len(executions)
+    context_columns = st.columns(2)
+    context_columns[0].metric("Chunks recuperados promedio", f"{avg_context:.2f}")
+    context_columns[1].metric("Respuesta promedio", f"{avg_answer:.0f} caracteres")
 
-st.subheader("Contexto y respuesta")
-phase4_executions = data["performance"].get("executions", [])
-if phase4_executions:
-    avg_context = sum(int(row.get("retrieved_count", 0)) for row in phase4_executions) / len(phase4_executions)
-    avg_answer = sum(int(row.get("answer_length", 0)) for row in phase4_executions) / len(phase4_executions)
-    c_context, c_answer = st.columns(2)
-    c_context.metric("Chunks recuperados promedio", f"{avg_context:.2f}")
-    c_answer.metric("Respuesta promedio (caracteres)", f"{avg_answer:.0f}")
+st.subheader("Configuración disponible")
+config_left, config_right = st.columns(2)
+config_left.write(
+    f"Ollama: {'URL configurada' if runtime.get('ollama_configured') else 'sin configurar'}"
+)
+config_right.write(
+    f"Mistral: {'clave configurada (no confirma cuota)' if runtime.get('mistral_configured') else 'sin configurar'}"
+)
+
+task = _recent_task(runtime.get("last_task"))
+st.subheader("Actividad actual")
+modules = runtime.get("modules", {}) or {}
+if task:
+    task_status = {
+        "in_progress": "En ejecución",
+        "completed": "Completada",
+        "failed": "Fallida",
+    }.get(str(task.get("status", "")), str(task.get("status", "desconocido")))
+    st.info(f"{task_status}: {task.get('task', '')}")
+    st.caption(f"Actualizada: {task.get('updated_at', '')}")
 else:
-    st.info("No hay métricas de contexto/respuesta disponibles.")
+    st.info("No hay una tarea activa ni una actividad reciente.")
+    modules = {}
+
+st.subheader("Módulos de la actividad reciente")
+if not modules:
+    st.caption("Sin estados de módulos recientes.")
+else:
+    for module, detail in sorted(modules.items()):
+        state = str(detail.get("status", "desconocido"))
+        message = f"{module}: {state}"
+        if detail.get("error_type"):
+            message += f" · {detail['error_type']}"
+        if detail.get("error_hint"):
+            message += f" — {detail['error_hint']}"
+        if state == "failed":
+            st.error(message)
+        elif state in {"empty", "unconfigured"}:
+            st.warning(message)
+        else:
+            st.write(message)
+
+st.caption("Los registros y las trazas persistidas se conservan; este panel no los elimina ni los muestra.")
