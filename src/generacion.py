@@ -6,25 +6,16 @@ import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
+import requests
+
 from .traduccion import translate_to_spanish
-
-try:
-    from google import genai
-except ImportError:  # pragma: no cover - fallback to legacy SDK if present
-    genai = None
-
-if genai is None:
-    try:
-        import google.generativeai as genai
-    except ImportError:  # pragma: no cover - dependency not installed
-        genai = None
 
 try:
     from mistralai.client import Mistral
 except ImportError:  # pragma: no cover - optional provider dependency
     Mistral = None
 
-_GEMINI_MODEL = "gemini-2.5-flash"
+_OLLAMA_DEFAULT_MODEL = "qwen3:4b"
 
 
 def _read_env_value(name: str) -> str | None:
@@ -47,40 +38,29 @@ def _read_env_value(name: str) -> str | None:
 
 
 def get_llm_provider() -> str:
-    provider = (_read_env_value("DAIKOKU_LLM_PROVIDER") or "gemini").strip().lower()
-    if provider not in {"gemini", "mistral", "local"}:
-        return "gemini"
+    provider = (_read_env_value("DAIKOKU_LLM_PROVIDER") or "ollama").strip().lower()
+    if provider not in {"ollama", "mistral", "local"}:
+        return "ollama"
     return provider
+
+
+def _get_ollama_base_url() -> str:
+    return (_read_env_value("OLLAMA_BASE_URL") or "http://localhost:11434").rstrip("/")
+
+
+def _get_ollama_model() -> str:
+    return _read_env_value("OLLAMA_MODEL") or _OLLAMA_DEFAULT_MODEL
 
 
 def get_llm_provider_status() -> dict:
     provider = get_llm_provider()
     return {
         "provider": provider,
+        "ollama_configured": bool(_get_ollama_base_url() and _get_ollama_model()),
+        "ollama_model": _get_ollama_model(),
         "mistral_configured": bool(_read_env_value("MISTRAL_API_KEY")),
-        "gemini_configured": bool(_read_env_value("GOOGLE_API_KEY")),
         "mistral_sdk_available": Mistral is not None,
-        "gemini_sdk_available": genai is not None,
     }
-
-
-def _read_google_api_key() -> str | None:
-    api_key = os.getenv("GOOGLE_API_KEY")
-    if api_key and api_key.strip():
-        return api_key.strip()
-
-    env_path = Path(__file__).resolve().parents[1] / ".env"
-    if env_path.exists():
-        for line in env_path.read_text(encoding="utf-8").splitlines():
-            stripped = line.strip()
-            if not stripped or stripped.startswith("#") or "=" not in stripped:
-                continue
-            key, value = stripped.split("=", 1)
-            if key.strip() == "GOOGLE_API_KEY":
-                candidate = value.strip().strip("\"'")
-                if candidate:
-                    return candidate
-    return None
 
 
 def _get_max_output_tokens() -> int:
@@ -105,6 +85,17 @@ def _get_provider_timeout_ms() -> int:
     return timeout_ms
 
 
+def _get_ollama_timeout_ms() -> int:
+    raw_value = _read_env_value("OLLAMA_TIMEOUT_MS") or "120000"
+    try:
+        timeout_ms = int(raw_value)
+    except ValueError as exc:
+        raise ValueError("OLLAMA_TIMEOUT_MS debe ser un entero entre 1000 y 300000.") from exc
+    if not 1000 <= timeout_ms <= 300000:
+        raise ValueError("OLLAMA_TIMEOUT_MS debe estar entre 1000 y 300000.")
+    return timeout_ms
+
+
 def _provider_error_details(provider: str, exc: Exception) -> tuple[str, str]:
     response = getattr(exc, "response", None)
     status_code = getattr(exc, "status_code", None) or getattr(response, "status_code", None)
@@ -114,7 +105,13 @@ def _provider_error_details(provider: str, exc: Exception) -> tuple[str, str]:
         403: "PermissionDenied",
         429: "RateLimited",
     }
-    if status_code in error_types:
+    if provider == "ollama" and status_code == 404:
+        error_type = "ModelNotFound"
+    elif provider == "ollama" and isinstance(exc, requests.exceptions.Timeout):
+        error_type = "ProviderTimeout"
+    elif provider == "ollama" and isinstance(exc, requests.exceptions.ConnectionError):
+        error_type = "ProviderUnavailable"
+    elif status_code in error_types:
         error_type = error_types[status_code]
     elif status_code and status_code >= 500:
         error_type = "ProviderUnavailable"
@@ -122,11 +119,13 @@ def _provider_error_details(provider: str, exc: Exception) -> tuple[str, str]:
         error_type = type(exc).__name__
 
     hints = {
-        ("gemini", "AuthenticationFailed"): "verifica la clave de Google AI Studio",
-        ("gemini", "PermissionDenied"): "habilita facturación y acceso a Gemini para el proyecto",
+        ("ollama", "ModelNotFound"): "descarga el modelo configurado con «ollama pull» y revisa OLLAMA_MODEL",
+        ("ollama", "ProviderTimeout"): "aumenta OLLAMA_TIMEOUT_MS o selecciona un modelo más pequeño",
+        ("ollama", "ProviderUnavailable"): "inicia Ollama y verifica OLLAMA_BASE_URL",
         ("mistral", "AuthenticationFailed"): "verifica la clave y la organización de Mistral",
-        ("mistral", "PaymentRequired"): "habilita una suscripción o presupuesto de API en Mistral",
+        ("mistral", "PaymentRequired"): "revisa saldo y facturación de API en Mistral AI Studio; Education no incluye automáticamente acceso a la API",
         ("mistral", "PermissionDenied"): "verifica los permisos de la organización en Mistral",
+        ("mistral", "RateLimited"): "revisa los límites de solicitudes/tokens de la organización en Mistral",
     }
     return error_type, hints.get((provider, error_type), "")
 
@@ -197,8 +196,8 @@ def _local_grounded_fallback(question: str, context_parts: list[str]) -> str:
         )
 
     return (
-        "El modo local no sintetiza texto; para evitar inventar, estos son los fragmentos que coinciden "
-        f"con la consulta: «{evidence}»"
+        "Evidencia de los documentos académicos disponibles: "
+        f"«{evidence}»"
     )
 
 
@@ -226,38 +225,17 @@ def _select_local_evidence(question: str, context_parts: list[str]) -> str | Non
     return " ".join(related)
 
 
-def _get_gemini_client(timeout_ms: int):
-    api_key = _read_google_api_key()
-    if not api_key or genai is None:
-        return None
-
-    try:
-        if hasattr(genai, "Client"):
-            return genai.Client(
-                api_key=api_key,
-                http_options={
-                    "timeout": timeout_ms,
-                    "retry_options": {"attempts": 1},
-                },
-            )
-        genai.configure(api_key=api_key)
-        return genai.GenerativeModel(_GEMINI_MODEL)
-    except Exception:  # pragma: no cover - defensive fallback for missing configuration
-        return None
-
-
 def _request_with_providers(
     prompt: str,
     provider: str,
     progress_callback: Callable[[str], None] | None = None,
     status_callback: Callable[[dict], None] | None = None,
 ) -> str | None:
-    timeout_ms = _get_provider_timeout_ms()
     max_output_tokens = _get_max_output_tokens()
-    provider_order = [provider] + [name for name in ("gemini", "mistral") if name != provider]
+    provider_order = [provider] + [name for name in ("ollama", "mistral") if name != provider]
 
     for current_provider in provider_order:
-        if current_provider not in {"gemini", "mistral"}:
+        if current_provider not in {"ollama", "mistral"}:
             continue
         started = time.perf_counter()
         if progress_callback:
@@ -266,7 +244,24 @@ def _request_with_providers(
             status_callback({"module": current_provider, "status": "started"})
 
         try:
-            if current_provider == "mistral":
+            if current_provider == "ollama":
+                model = _get_ollama_model()
+                response = requests.post(
+                    f"{_get_ollama_base_url()}/api/chat",
+                    json={
+                        "model": model,
+                        "messages": [{"role": "user", "content": prompt}],
+                        "stream": False,
+                        "options": {"num_predict": max_output_tokens},
+                    },
+                    timeout=_get_ollama_timeout_ms() / 1000,
+                )
+                response.raise_for_status()
+                payload = response.json()
+                message = payload.get("message", {}) if isinstance(payload, dict) else {}
+                answer = message.get("content") if isinstance(message, dict) else None
+            else:
+                timeout_ms = _get_provider_timeout_ms()
                 mistral_key = _read_env_value("MISTRAL_API_KEY")
                 if not mistral_key:
                     if status_callback:
@@ -293,77 +288,19 @@ def _request_with_providers(
                     timeout_ms=timeout_ms,
                 )
                 choices = getattr(response, "choices", None)
+                answer = None
                 if choices:
                     message = getattr(choices[0], "message", None)
                     answer = getattr(message, "content", None)
-                    if answer:
-                        latency = (time.perf_counter() - started) * 1000
-                        length = len(answer.split())
-                        cost = length * 0.0001
-                        logging.info(
-                            "Mistral provider used: latency=%.2fms, length=%d, cost=%.4f",
-                            latency,
-                            length,
-                            cost,
-                        )
-                        if status_callback:
-                            status_callback({"module": current_provider, "status": "ok"})
-                        return str(answer).strip()
-                if status_callback:
-                    status_callback({
-                        "module": current_provider,
-                        "status": "failed",
-                        "error_type": "EmptyResponse",
-                    })
-                continue
 
-            if not _read_google_api_key():
-                if status_callback:
-                    status_callback({
-                        "module": current_provider,
-                        "status": "unconfigured",
-                        "error_type": "MissingApiKey",
-                    })
-                continue
-            if genai is None:
-                if status_callback:
-                    status_callback({
-                        "module": current_provider,
-                        "status": "failed",
-                        "error_type": "SdkUnavailable",
-                    })
-                continue
-            gemini_client = _get_gemini_client(timeout_ms)
-            if gemini_client is None:
-                if status_callback:
-                    status_callback({
-                        "module": current_provider,
-                        "status": "failed",
-                        "error_type": "ClientUnavailable",
-                    })
-                continue
-            if hasattr(gemini_client, "models"):
-                response = gemini_client.models.generate_content(
-                    model=_GEMINI_MODEL,
-                    contents=prompt,
-                    config={"max_output_tokens": max_output_tokens},
-                )
-            else:
-                response = gemini_client.generate_content(
-                    prompt,
-                    generation_config={"max_output_tokens": max_output_tokens},
-                    request_options={"timeout": timeout_ms // 1000},
-                )
-            answer = getattr(response, "text", None)
             if answer:
                 latency = (time.perf_counter() - started) * 1000
                 length = len(answer.split())
-                cost = length * 0.0001
                 logging.info(
-                    "Gemini provider used: latency=%.2fms, length=%d, cost=%.4f",
+                    "%s provider used: latency=%.2fms, length=%d",
+                    current_provider.capitalize(),
                     latency,
                     length,
-                    cost,
                 )
                 if status_callback:
                     status_callback({"module": current_provider, "status": "ok"})
@@ -374,6 +311,8 @@ def _request_with_providers(
                     "status": "failed",
                     "error_type": "EmptyResponse",
                 })
+        except ValueError:
+            raise
         except Exception as exc:
             latency = (time.perf_counter() - started) * 1000
             error_type, error_hint = _provider_error_details(current_provider, exc)
@@ -424,18 +363,7 @@ def generate_answer(
     )
     if provider == "local":
         if local_answer.startswith("No puedo responder con precisión:") or english_evidence_needs_translation:
-            if _read_google_api_key():
-                provider = "gemini"
-            elif _read_env_value("MISTRAL_API_KEY"):
-                provider = "mistral"
-            else:
-                if english_evidence_needs_translation and status_callback:
-                    status_callback({
-                        "module": "translation",
-                        "status": "failed",
-                        "error_type": "NoProviderConfigured",
-                    })
-                return _spanish_evidence_abstention() if english_evidence_needs_translation else local_answer
+            provider = "ollama"
         else:
             return local_answer
 
@@ -482,7 +410,7 @@ def generate_answer(
             progress_callback=progress_callback,
             status_callback=status_callback,
         )
-        if provider in {"gemini", "mistral"}
+        if provider in {"ollama", "mistral"}
         else None
     )
     return answer or local_answer
@@ -518,6 +446,39 @@ def generate_answer_with_citations(
         citations = [f"[Fuente {index}: fuente_local]" for index in range(1, min(3, len(context_parts)) + 1)]
 
     return f"{answer}\n\nCitas: " + " ".join(citations)
+
+
+def format_source_citations(sources: Iterable[dict] | None) -> str:
+    citations = []
+    seen = set()
+    for source in sources or []:
+        metadata = source.get("metadata", source)
+        if not isinstance(metadata, dict):
+            continue
+        title = str(metadata.get("title") or metadata.get("source") or "fuente")
+        location = metadata.get("location") or {}
+        location_parts = []
+        if isinstance(location, dict):
+            for key, label in (("page", "pág."), ("sheet", "hoja"), ("slide", "diap."), ("row", "fila")):
+                if location.get(key) not in (None, ""):
+                    location_parts.append(f"{label} {location[key]}")
+            if location.get("row_start") is not None:
+                end = location.get("row_end", location["row_start"])
+                location_parts.append(f"filas {location['row_start']}-{end}")
+        chunk_id = metadata.get("chunk_id")
+        if chunk_id not in (None, ""):
+            location_parts.append(f"fragmento {chunk_id}")
+        url = str(metadata.get("url") or "").strip()
+        details = ", ".join(location_parts)
+        citation = f"[{title}{f', {details}' if details else ''}]"
+        if url:
+            citation += f" — {url}"
+        if citation not in seen:
+            seen.add(citation)
+            citations.append(f"[{len(citations) + 1}] {citation}")
+        if len(citations) == 5:
+            break
+    return "\n\nFuentes:\n" + "\n".join(citations) if citations else ""
 
 
 def generate_answer_detailed(

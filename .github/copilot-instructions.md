@@ -2,7 +2,7 @@
 
 ## Project overview
 
-Daikoku is a Spanish-facing academic RAG assistant. It combines local document retrieval, LangGraph workflow orchestration, session memory, optional Gemini/Mistral generation, traceability, FastAPI/SSE, a Gradio UI, an MCP read-only server, and Docker deployment. Treat local evidence and persisted session data as the source of truth.
+Daikoku is a Spanish-facing academic RAG assistant. It combines local document retrieval, LangGraph workflow orchestration, session memory, Ollama-first/Mistral-fallback generation, traceability, FastAPI/SSE, a Gradio UI, an MCP read-only server, and Docker deployment. Treat local evidence and persisted session data as the source of truth.
 
 The repository already has general agent guidance in `AGENTS.md`; keep this file and `AGENTS.md` consistent. `README.md`, `docs/markdown/benchmark_retrieval.md`, and `docs/markdown/observabilidad_produccion.md` describe the expected behavior for setup, retrieval, and observability.
 
@@ -104,7 +104,7 @@ Retrieved chunks must retain `source`, `title`, `chunk_id`, `document_type`, and
 
 ### Generation
 
-`src/generacion.py` selects the provider using `DAIKOKU_LLM_PROVIDER`: `gemini`, `mistral`, or `local`. Provider selection also uses `GOOGLE_API_KEY` and `MISTRAL_API_KEY`. Generation must remain evidence-grounded and must fall back locally when external providers fail.
+`src/generacion.py` selects `ollama`, `mistral`, or `local` using `DAIKOKU_LLM_PROVIDER`. Ollama uses `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, and `OLLAMA_TIMEOUT_MS`; Mistral uses `MISTRAL_API_KEY`. Generation must remain evidence-grounded and must fall back locally when Ollama/Mistral fail.
 
 Do not make provider network access a requirement for unit tests. Mock provider SDK calls as in `tests/test_daikoku.py`.
 
@@ -141,4 +141,4 @@ The API and MCP surfaces must preserve session and trace correlation. MCP tools 
 
 ## Secrets
 
-Keep `.env` untracked and never print or commit API keys. Relevant variables include `DAIKOKU_LLM_PROVIDER`, `GOOGLE_API_KEY`, `MISTRAL_API_KEY`, `DAIKOKU_API_TOKEN`, `DAIKOKU_MCP_ADMIN_TOKEN`, and `DAIKOKU_SESSION_TTL_DAYS`. Docker Compose loads `.env` for the UI, API, and MCP services.
+Keep `.env` untracked and never print or commit API keys. Relevant variables include `DAIKOKU_LLM_PROVIDER`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_TIMEOUT_MS`, `MISTRAL_API_KEY`, `DAIKOKU_API_TOKEN`, `DAIKOKU_MCP_ADMIN_TOKEN`, and `DAIKOKU_SESSION_TTL_DAYS`. Docker Compose loads `.env` for the UI, API, and MCP services.

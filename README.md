@@ -4,7 +4,7 @@
 
 La versión local incluye flujo RAG con LangGraph, memoria SQLite, FastAPI/SSE, MCP read-only, dashboards Streamlit/HTML y despliegue Docker reproducible.
 
-El rebuild final dejó los cinco servicios activos y sanos. Los endpoints HTTP locales fueron verificados: Gradio `7860`, API `8000`, Streamlit `8501` y dashboard HTML `8080`. Streamlit y el dashboard HTML muestran el estado de salud de la API y la configuración de proveedores sin revelar claves; el dashboard HTML conserva descarga JSON/CSV, filtros y fallback sin CDN.
+La verificación del rebuild del 27 de noviembre dejó los seis servicios principales activos y sanos. Los endpoints locales respondieron: Gradio `7860`, API `8000`, Streamlit `8501` y dashboard HTML `8080`; Ollama conservaba el modelo `qwen3:4b`. Esto confirma disponibilidad de los contenedores, no una inferencia nueva exitosa. Ambos dashboards separan la salud HTTP/API, la configuración de proveedores, sus últimos resultados con timestamp y los benchmarks históricos.
 
 Validación local:
 
@@ -14,9 +14,9 @@ docker compose up -d --build
 python -m unittest tests.test_daikoku -q
 ```
 
-Resultado de la última suite: 97 pruebas OK. Evidencia HTTP/UI: `docs/data/evidence/captures/docker_http_evidence.json` y `docs/data/evidence/captures/ui_evidence.json`.
+La suite principal contiene 124 pruebas; ejecutar de nuevo para confirmar el estado del código actual. Evidencia HTTP/UI histórica: `docs/data/evidence/captures/docker_http_evidence.json` y `docs/data/evidence/captures/ui_evidence.json`.
 
-Pendientes externos: acceso real exitoso a Gemini/Mistral, revocación confirmada, video final y firma institucional.
+Resultados de proveedor registrados antes del último rebuild: Ollama agotó un timeout de 120 s y Mistral respondió HTTP 402; Gemini es un estado histórico. El modelo está instalado, pero falta comprobar una inferencia Ollama posterior al rebuild. También están pendientes la disponibilidad/cuota Mistral, la revocación externa de credenciales históricas, el video final y la firma institucional.
 
 La documentación está ordenada por tipo de archivo en [docs/README.md](docs/README.md).
 
@@ -123,7 +123,7 @@ La capa de recuperación obtiene documentos o fragmentos relevantes. Existen dos
 - local: material documentado que ya ha sido ingestado
 - externo: información complementaria, en este caso desde Wikipedia
 
-Los documentos cargados se extraen e indexan antes de responder, y sus fragmentos se incluyen directamente en la consulta del mismo turno. Si la evidencia local no alcanza el umbral de relevancia, el agente consulta Wikipedia en español y luego en inglés, identificándose con un `User-Agent`; Gemini o Mistral solo se intentan si están configurados con sus claves.
+Los documentos cargados se extraen e indexan en un índice asociado a la sesión de Gradio; las consultas posteriores recuperan solo documentos de esa sesión y el corpus global de ejemplo. La recuperación conserva fuente, fragmento y ubicación cuando el formato la proporciona. Si la evidencia local no alcanza el umbral de relevancia, el agente consulta Wikipedia en español y luego en inglés, identificándose con un `User-Agent`; Ollama genera la respuesta primero y Mistral se intenta como respaldo si está configurado. La respuesta muestra referencias y la API devuelve la lista de fuentes en `sources`.
 
 ### Memory
 
@@ -147,8 +147,9 @@ Se ha reforzado el uso de metadata documental con campos como:
 - `chunk_id`
 - `document_type`
 - `ingested_at`
+- `location` cuando se puede identificar (página PDF, hoja/rango de filas, diapositiva o filas CSV)
 
-Esto permite que cada fragmento tenga mejor trazabilidad, identificación y explicación dentro del flujo de recuperación semántica.
+Esto permite que cada fragmento tenga mejor trazabilidad, identificación y explicación dentro del flujo de recuperación semántica. En DOCX no se inventa una página: la paginación depende del renderizador y se conserva la referencia al archivo y al fragmento.
 
 ---
 
@@ -690,7 +691,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ```
 
-`.env.example` usa el proveedor local para que el stack funcione sin credenciales externas. Completa las claves solo si vas a probar Gemini o Mistral. Mantén `.env` privado: está excluido de Git.
+`.env.example` selecciona Ollama como generador principal local y Mistral como respaldo opcional. Instala Ollama en Windows y descarga el modelo indicado por `OLLAMA_MODEL`; solo necesitas `MISTRAL_API_KEY` si usarás ese respaldo. Mantén `.env` privado: está excluido de Git.
 
 ---
 
@@ -728,11 +729,16 @@ docker compose down
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-$env:DAIKOKU_LLM_PROVIDER = "local"
+$env:DAIKOKU_LLM_PROVIDER = "ollama"
+$env:OLLAMA_BASE_URL = "http://localhost:11434"
+$env:OLLAMA_MODEL = "qwen3:4b"
+ollama pull qwen3:4b
 python main.py
 ```
 
-Abre <http://localhost:7860>. En la interfaz puedes pegar texto académico o adjuntar varios archivos PDF, DOCX, Markdown, TXT, RST, CSV, XLSX, XLS y PPTX (máximo 20 MB por archivo); escribe la consulta y envíala para indexar el material y preguntarlo. Detén el servidor con `Ctrl+C`.
+Abre <http://localhost:7860>. En la interfaz puedes pegar texto académico o adjuntar varios archivos PDF, DOCX, Markdown, TXT, RST, CSV, XLSX, XLS y PPTX (máximo 20 MB por archivo); escribe la consulta y envíala. El índice de cargas queda en memoria y separado por sesión mientras el proceso está activo. Detén el servidor con `Ctrl+C`.
+
+Para OCR local opcional de páginas PDF sin texto, instala `pypdfium2`, `pytesseract` y Tesseract con los paquetes de idioma requeridos; configura `DAIKOKU_ENABLE_OCR=true` y, si corresponde, `DAIKOKU_OCR_LANG=spa+eng`. Sin esa opción, los PDF escaneados se informan como archivos sin texto extraíble.
 
 La API y el dashboard también pueden ejecutarse individualmente en terminales separadas:
 
@@ -877,44 +883,34 @@ Esto permite que el sistema conserve el contexto de la conversación dentro de l
 
 ## Variables de entorno y proveedores LLM
 
-El proyecto admite tres modos de generación:
+Ollama es el generador principal; Mistral se usa como respaldo. Gemini ya no forma parte del runtime ni es una dependencia del proyecto.
 
 ```dotenv
-DAIKOKU_LLM_PROVIDER=mistral
-MISTRAL_API_KEY=tu_clave_mistral
-GOOGLE_API_KEY=tu_clave_google
+DAIKOKU_LLM_PROVIDER=ollama
+OLLAMA_BASE_URL=http://host.docker.internal:11434
+OLLAMA_MODEL=qwen3:4b
+OLLAMA_TIMEOUT_MS=120000
+MISTRAL_API_KEY=
 DAIKOKU_USE_SEMANTIC_MODEL=true
 ```
 
 Valores admitidos para `DAIKOKU_LLM_PROVIDER`:
 
-- `mistral`: intenta usar Mistral primero.
-- `gemini`: intenta usar Gemini primero.
-- `local`: presenta evidencia local en español cuando coincide suficientemente; si no coincide o la pregunta está en español y la evidencia recuperada está predominantemente en inglés, intenta traducir el fragmento coincidente con Gemini o Mistral cuando están configurados. Si no puede traducirlo, se abstiene en español en lugar de devolverlo en inglés. La ruta del agente también busca en Wikipedia cuando los documentos no aportan contexto suficiente.
+- `ollama`: genera localmente con el modelo definido por `OLLAMA_MODEL`; si el servicio o modelo falla, intenta Mistral y luego usa el fallback basado en evidencia.
+- `mistral`: intenta Mistral primero y Ollama después. Úsalo solo para forzar Mistral como primera opción.
+- `local`: responde con evidencia local sin síntesis cuando coincide; si no alcanza o debe traducir evidencia al español, prueba Ollama y luego Mistral. La ruta del agente también busca en Wikipedia cuando falta contexto.
 
-Si el proveedor seleccionado falla, el sistema intenta Gemini cuando está disponible y después usa la generación local basada en evidencia. Sin claves de API, el modo local no puede llamar a Gemini ni Mistral; la recuperación externa disponible es Wikipedia.
-Para Gemini y Mistral, `DAIKOKU_MAX_OUTPUT_TOKENS` configura el máximo de tokens generados (por defecto `512`, rango `1`–`8192`). El modo local no requiere un modelo, pero puede usar esos proveedores para responder cuando la evidencia es insuficiente o traducir al español evidencia coincidente que esté en inglés. La calidad también depende de que la evidencia recuperada responda directamente la consulta.
-Las llamadas externas tienen un timeout configurable con `DAIKOKU_PROVIDER_TIMEOUT_MS` (por defecto `2000` ms, rango `250`–`60000`) y no reintentan la misma generación; ante un error o timeout, se usa Gemini como alternativa si está disponible y, finalmente, el modo local. El chat muestra el paso activo de validación, extracción de archivos, búsqueda local/externa, memoria y generación.
+`OLLAMA_BASE_URL` es `http://host.docker.internal:11434` para Docker Desktop en Windows y normalmente `http://localhost:11434` al ejecutar Python directamente en Windows. `OLLAMA_TIMEOUT_MS` permite que Ollama cargue y ejecute el modelo local; el valor predeterminado es `120000` ms. `DAIKOKU_MAX_OUTPUT_TOKENS` limita Ollama y Mistral (por defecto `512`, rango `1`–`8192`). Si la consulta a Ollama falla, Mistral solo se usa si hay una clave válida y cuota disponible; si ambos fallan, Daikoku mantiene el fallback local/Wikipedia.
 
-Comandos PowerShell:
+**Education y API son accesos distintos.** El plan Education de Mistral ofrece un descuento del plan Pro para estudiantes/docentes con correo institucional verificado; no habilita automáticamente la API. Para desarrollo, crea una clave de API en Mistral AI Studio (no una clave de plan Vibe Code CLI), activa pay-as-you-go y revisa saldo, facturas y límites de gasto de la organización. Un HTTP 402 suele indicar un problema de saldo o facturación; un 429 corresponde a límites de solicitudes/tokens. Comprar créditos no aumenta por sí solo el nivel de rate limit. Consulta la [elegibilidad Education](https://help.mistral.ai/en/articles/698530-i-m-a-student-or-a-teacher-am-i-eligible-for-a-discount), el [panel de facturación](https://admin.mistral.ai/organization/billing) y el artículo de [límites de API](https://help.mistral.ai/en/articles/698531-why-am-i-hitting-api-rate-limits-and-how-do-i-increase-them). Para problemas de cuenta, contacta soporte desde el widget del [Help Center](https://help.mistral.ai/en/articles/347458-how-do-i-contact-support). Nunca envíes una API key al soporte.
 
-```powershell
-$env:DAIKOKU_LLM_PROVIDER = "mistral"
-$env:MISTRAL_API_KEY = "tu_clave_mistral"
+Para usar Ollama en Windows, instala la aplicación, descarga el modelo seleccionado (`ollama pull qwen3:4b`) y comprueba el servicio con `ollama list`. En Compose, la aplicación usa el host `host.docker.internal`. Si Ollama está inactivo, el dashboard reporta el error del módulo y Daikoku prueba Mistral antes del fallback local.
 
-$env:DAIKOKU_LLM_PROVIDER = "gemini"
-$env:GOOGLE_API_KEY = "tu_clave_google"
+Estado conocido de pruebas anteriores y de esta integración:
 
-$env:DAIKOKU_LLM_PROVIDER = "local"
-```
-
-El estado actual verificado es:
-
-- la clave Mistral se carga desde `.env`;
-- Mistral SDK 3.0.0 es compatible;
-- una llamada real recibió `429 Rate limit exceeded`;
-- Gemini recibió `403 PERMISSION_DENIED` en el proyecto actual;
-- el fallback local mantiene el proyecto operativo.
+- Mistral recibió HTTP 402 en su última solicitud registrada; en una prueba anterior recibió HTTP 429. Su disponibilidad depende de acceso, facturación y límites de la organización;
+- Ollama y `qwen3:4b` están instalados en el servicio Docker; una generación reciente posterior al rebuild sigue pendiente. La suite normal simula la API y no descarga modelos;
+- Gemini fue retirado del código de generación y de las dependencias.
 
 Las claves deben mantenerse fuera de Git. El archivo `.env` está excluido mediante `.gitignore`.
 
@@ -922,31 +918,33 @@ Las claves deben mantenerse fuera de Git. El archivo `.env` está excluido media
 
 ## Limitaciones actuales
 
-El proyecto es un prototipo técnico funcional con varios puntos relevantes a considerar:
+El proyecto es un prototipo técnico local; sus límites importantes son:
 
-- la generación de respuestas es ligera y orientada a contexto
-- no depende de un proveedor externo de LLM para funcionar, aunque puede extenderse fácilmente
-- la recuperación externa utiliza Wikipedia pública y requiere conexión a Internet
-- el almacenamiento local es in-memory por defecto, no persistente en base de datos externa
-- la extracción de documentos es útil para prototipos y uso académico básico
+- el corpus de evaluación es pequeño y falta una evaluación humana formal;
+- la disponibilidad de Ollama/Mistral debe confirmarse por ejecución, no solo por configuración;
+- Wikipedia requiere Internet y solo complementa el material cargado;
+- el índice documental de Gradio es volátil y se pierde al recrear contenedores, aunque sesiones/trazas usan SQLite/volúmenes;
+- OCR es opcional; formatos y ubicaciones se procesan según lo que pueda extraerse;
+- falta endurecer identidad y aislamiento de usuarios de API antes de ofrecer el servicio públicamente.
 
 ---
 
 ## Extensiones recomendadas
 
-Entre mejoras futuras destacan:
+Prioridades futuras:
 
-- persistencia de historial en SQLite o archivos JSON
-- integración con OpenAI, Azure OpenAI, GitHub Models u otros proveedores
-- carga de múltiples documentos desde una carpeta
-- mejoras en la limpieza y chunking de textos largos
-- despliegue web con FastAPI o Streamlit
+- ampliar el dataset y realizar evaluación humana;
+- medir una generación real de Ollama y resolver cuota/acceso de Mistral;
+- reforzar aislamiento por usuario y autenticación de sesiones;
+- reducir la latencia del finalizer y revalidar el rendimiento;
+- validar OCR y extracción tabular con documentos representativos;
+- añadir HTTPS y gestión de secretos si el despliegue deja de ser local.
 
 ---
 
 ## Validación
 
-El proyecto cuenta con 97 pruebas funcionales en:
+El proyecto cuenta con 124 pruebas funcionales en:
 
 - `tests/test_daikoku.py`
 

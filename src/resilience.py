@@ -125,12 +125,19 @@ class ExecutionBudget:
         }
 
 
-def health_snapshot(vector_backend: str, mistral_configured: bool, gemini_configured: bool, circuit: CircuitBreaker) -> dict:
+def health_snapshot(
+    vector_backend: str,
+    mistral_configured: bool,
+    ollama_configured: bool,
+    ollama_model: str,
+    circuit: CircuitBreaker,
+) -> dict:
     return {
         "timestamp_utc": datetime.now(UTC).isoformat(),
         "status": "ok" if vector_backend else "degraded",
         "vector_backend": vector_backend,
         "mistral_configured": bool(mistral_configured),
-        "gemini_configured": bool(gemini_configured),
+        "ollama_configured": bool(ollama_configured),
+        "ollama_model": str(ollama_model),
         "circuit_breaker": circuit.snapshot(),
     }

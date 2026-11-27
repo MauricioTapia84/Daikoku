@@ -36,7 +36,7 @@ El agente registra eventos como:
 - `finalizer_output`
 - `benchmark_retrieval`
 - `task_progress`, `task_completed` y `task_failed`
-- `module_status` para recuperación local, Gemini, Mistral, traducción y Wikipedia
+- `module_status` para recuperación local, Ollama, Mistral, traducción y Wikipedia
 
 Cada evento se persiste en la estructura de observabilidad del agente y se expone en logs con el payload asociado.
 
@@ -44,9 +44,15 @@ Cada evento se persiste en la estructura de observabilidad del agente y se expon
 
 La interfaz Gradio presenta las descripciones de progreso del flujo mientras procesa una consulta, por ejemplo, la selección de ruta, la búsqueda documental, la traducción, la consulta a un proveedor y la preparación de la respuesta.
 
-El endpoint `GET /health` expone `modules` y `last_task` para los dashboards. Estos datos se obtienen de los eventos operativos más recientes; los identificadores de sesión y traza no se incluyen en esa vista pública. Los errores muestran su tipo, no el contenido de la consulta ni credenciales.
+El endpoint `GET /health` expone `modules` y `last_task` para los dashboards. Cada módulo representa el último resultado registrado e incluye `updated_at`; no es una comprobación activa y continua de conectividad. `ollama_configured` y `mistral_configured` indican configuración, no que la inferencia o la cuota funcionen. Los identificadores de sesión y traza no se incluyen en esa vista pública. Los errores muestran su tipo, no el contenido de la consulta ni credenciales.
 
-Los dashboards separan el estado operativo en vivo de los informes de benchmark. Los informes de anomalías conservan su fecha de generación y se identifican como históricos cuando tienen más de 24 horas; no deben interpretarse como alertas actuales. Las recomendaciones sobre recuperación reflejan que la búsqueda híbrida y el reranking ya están implementados: los hallazgos deben guiar la revisión de consultas y evidencia, no proponer duplicar esas funciones.
+Los dashboards separan la salud HTTP de la API, los últimos resultados registrados de cada módulo y los informes de benchmark. Muestran el timestamp de esos resultados para distinguir un fallo reciente de uno anterior al reinicio del contenedor. Los informes de anomalías conservan su fecha de generación y se identifican como históricos cuando tienen más de 24 horas; no deben interpretarse como alertas actuales. Las recomendaciones sobre recuperación reflejan que la búsqueda híbrida y el reranking ya están implementados: los hallazgos deben guiar la revisión de consultas y evidencia, no proponer duplicar esas funciones.
+
+## Fuentes de respuesta
+
+La respuesta textual presenta una lista de fuentes recuperadas. `POST /answer` también entrega `sources`, con `source`, `title`, `chunk_id`, `document_type`, `location` y `url` cuando aplica. PDF incluye número de página; XLS/XLSX, hoja y rango de filas; PPTX, diapositiva; CSV, filas. Para DOCX no se inventa una página porque la paginación depende del renderizado. La lista refleja las fuentes recuperadas, no certifica por sí sola que cada frase de la respuesta esté correctamente sustentada.
+
+Los índices de archivos de Gradio se mantienen en memoria y se asocian al `session_id`. La API todavía requiere identidad y autorización de sesión antes de considerarse multiusuario: su token es compartido y el cliente puede enviar un `session_id`.
 
 ## Estructura de un payload
 

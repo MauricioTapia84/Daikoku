@@ -70,7 +70,8 @@ function renderModuleStatuses(modules) {
   target.replaceChildren();
 
   const labels = {
-    gemini: "Gemini",
+    ollama: "Ollama",
+    gemini: "Gemini (histórico)",
     mistral: "Mistral",
     translation: "Traducción",
     wikipedia: "Wikipedia",
@@ -91,8 +92,12 @@ function renderModuleStatuses(modules) {
     const state = String(detail?.status || "desconocido");
     const error = detail?.error_type ? ` · ${detail.error_type}` : "";
     const hint = detail?.error_hint ? ` — ${detail.error_hint}` : "";
+    const updated = detail?.updated_at ? new Date(detail.updated_at) : null;
+    const timeLabel = updated && Number.isFinite(updated.getTime())
+      ? ` · último resultado ${updated.toLocaleString("es-CL")}`
+      : " · sin fecha de resultado";
     row.className = state === "failed" ? "text-danger" : state === "ok" ? "text-success" : "text-secondary";
-    row.textContent = `${labels[module] || module}: ${state}${error}${hint}`;
+    row.textContent = `${labels[module] || module}: ${state}${error}${hint}${timeLabel}`;
     target.appendChild(row);
   }
 }
@@ -173,13 +178,16 @@ function renderChunkAndProviderSummary(phase8, providerComparison) {
     `${item.chunk_size}: Recall@3 ${fmt(item.recall_at_3, 3)}, latencia ${fmt(item.mean_latency_ms, 3)} ms`
   ).join(" · ");
 
-  const runs = providerComparison?.runs || [];
-  const providers = [...new Set(runs.map(row => row.provider_requested).filter(Boolean))];
-  const providerText = providers.map(provider => {
-    const providerRows = runs.filter(row => row.provider_requested === provider);
-    const avgLatency = providerRows.reduce((sum, row) => sum + Number(row.latency_ms || 0), 0) / Math.max(providerRows.length, 1);
-    return `${provider}: ${providerRows.length} ejecuciones, ${fmt(avgLatency, 1)} ms promedio`;
-  }).join(" · ") || "Sin comparación externa disponible";
+  const comparisons = providerComparison?.comparisons || providerComparison?.runs || [];
+  const providers = [...new Set(comparisons.map(row => row.provider_requested).filter(Boolean))];
+  const requestCounts = providers.map(provider => {
+    const count = comparisons.filter(row => row.provider_requested === provider).length;
+    return `${provider}: ${count} solicitudes`;
+  }).join(" · ");
+  const geminiSuccesses = providerComparison?.summary?.gemini_successful_comparisons;
+  const providerText = requestCounts
+    ? `${requestCounts}. Gemini: ${geminiSuccesses ?? "sin dato"} respuestas reales exitosas; las solicitudes no confirman qué proveedor generó la respuesta.`
+    : "Sin comparación externa disponible";
 
   target.textContent = `Chunks: ${chunkText || "sin evidencia"} · Proveedores: ${providerText}`;
 }
@@ -194,19 +202,19 @@ async function loadRuntimeStatus() {
     const response = await fetch(apiUrl, { cache: "no-store" });
     if (!response.ok) throw new Error(`API health returned ${response.status}`);
     const health = await response.json();
-    target.textContent = `API ${health.status || "desconocida"} · backend ${health.vector_backend || "desconocido"} · Gemini ${health.gemini_configured ? "clave presente" : "sin clave"} · Mistral ${health.mistral_configured ? "clave presente" : "sin clave"}`;
+    target.textContent = `API ${health.status || "desconocida"} · backend ${health.vector_backend || "desconocido"} · Ollama ${health.ollama_configured ? `configurado (${health.ollama_model || "modelo sin definir"})` : "sin configurar"} · Mistral ${health.mistral_configured ? "credencial configurada" : "sin credencial"}`;
     renderModuleStatuses(health.modules);
     renderLastTask(health.last_task);
     if (badge) {
       const modules = Object.values(health.modules || {});
       const hasModuleFailures = modules.some(item => item?.status === "failed");
-      const healthy = ["healthy", "ok"].includes(String(health.status || "").toLowerCase()) && !hasModuleFailures;
-      badge.className = `badge rounded-pill px-3 py-2 ${healthy ? "text-bg-success" : "text-bg-warning"}`;
-      badge.textContent = healthy
-        ? "API saludable"
+      const apiHealthy = ["healthy", "ok"].includes(String(health.status || "").toLowerCase());
+      badge.className = `badge rounded-pill px-3 py-2 ${apiHealthy && !hasModuleFailures ? "text-bg-success" : "text-bg-warning"}`;
+      badge.textContent = !apiHealthy
+        ? "API con incidencias"
         : hasModuleFailures
-          ? "Módulos con incidencias"
-          : "API con incidencias";
+          ? "API disponible · fallos de módulos registrados"
+          : "API saludable";
     }
   } catch (error) {
     console.warn("API health unavailable:", error);

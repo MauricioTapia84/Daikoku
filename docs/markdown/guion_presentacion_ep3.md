@@ -1,95 +1,136 @@
-# Guion EP3 — Daikoku
+# Guion oral de presentación EP3 — Daikoku
 
-Duración objetivo: 6:30–7:00 minutos.
+**Duración objetivo:** máximo 7 minutos, más preguntas.  
+**Audiencia:** docente evaluador y curso.  
+**Base:** [informe técnico final](informe_tecnico_final.md), checklist EP3 y evidencias JSON/CSV citadas al final.
 
-## 0:00–0:30 — Problema y caso de uso
+> Reemplace los campos entre corchetes con sus datos institucionales. No muestre claves, `.env`, sesiones reales ni logs que incluyan información personal. El índice de documentos de Gradio es volátil: vuelva a cargar el archivo antes de la exposición.
 
-"Daikoku es un asistente académico para consultar documentación propia. El problema no es que falte información, sino localizar evidencia útil dentro de apuntes, PDFs y resúmenes sin perder trazabilidad."
+## Diapositiva 1 — Daikoku: asistente académico documental (0:00–0:25)
 
-Mostrar: diagrama de problema o portada del proyecto.
+**En pantalla:** nombre del proyecto, propósito y una imagen/diagrama propio.
 
-## 0:30–1:00 — Demo real
+**Presentador:**
 
-Abrir Gradio o API local y ejecutar:
+«Buenos días. Presento Daikoku, un asistente académico para consultar documentos de estudio. El problema que aborda es concreto: cuando la información está repartida entre PDFs, planillas y apuntes, encontrar el fragmento correcto y citar de dónde salió toma tiempo. Daikoku busca facilitar esa consulta, sin reemplazar la lectura crítica ni la revisión de las fuentes.»
 
-`¿Qué son las redes neuronales y cómo aprende un modelo?`
+**Transición:** «Primero, mostraré qué aporta respecto de una respuesta genérica de un chatbot.»
 
-Explicar: la consulta se ejecuta con `DAIKOKU_LLM_PROVIDER=local`, por lo que no depende de Gemini ni Mistral.
+## Diapositiva 2 — Problema y propuesta (0:25–0:55)
 
-## 1:00–1:45 — Arquitectura
+**En pantalla:** documento → fragmentos relevantes → respuesta con fuentes.
 
-"El flujo LangGraph separa router, tool layer, recuperación local o externa, memoria, observabilidad y finalizer."
+**Presentador:**
 
-Mostrar `docs/images/diagrama_arquitectura.png` y `docs/images/diagrama_flujo_rag.png`.
+«Un chatbot puede contestar desde su conocimiento general, aunque no haya leído el material de la asignatura. Daikoku prioriza los documentos que carga la persona: extrae su contenido, lo divide en fragmentos, recupera los más relacionados con la pregunta y prepara una respuesta con referencias. Si la evidencia local no alcanza, puede complementar con Wikipedia. La fuente externa no debe borrar ni reemplazar en silencio una fuente documental recuperada.»
 
-## 1:45–2:30 — Recuperación y benchmark
+## Diapositiva 3 — Flujo de uso e ingesta (0:55–1:35)
 
-"La recuperación híbrida combina embeddings, solapamiento léxico, reranking y MMR."
+**En pantalla:** cargar archivo, escribir consulta y resultado con cita.
 
-Mostrar las cifras verificadas:
+**Presentador:**
 
-- Recall@3: 0.15 → 0.65
-- MRR: 0.15 → 0.583333
-- nDCG@3: 0.163093 → 0.602130
-- fallos: 30 → 5
+«El usuario carga archivos y escribe una pregunta. El sistema admite TXT, Markdown, RST, CSV, PDF, DOCX, XLSX, XLS y PPTX. La extracción conserva ubicaciones cuando el formato las ofrece, como página de PDF, hoja y filas de una planilla, diapositiva o filas CSV. La ubicación depende del formato y no se inventa una página cuando no se puede conocer.»
 
-No presentar precision/recall como evaluación humana final.
+«Después se crean fragmentos con metadata para poder rastrear el origen. En PDF escaneados el OCR es opcional; por eso no afirmaré que todos los documentos escaneados se procesan automáticamente.»
 
-## 2:30–3:00 — Memoria y traza
+## Diapositiva 4 — Arquitectura del agente (1:35–2:20)
 
-Abrir `docs/data/evidence/demo_ep3.json` o `data/traces/traces.jsonl`.
+**En pantalla:** diagrama del grafo y nombres de los nodos principales.
 
-Mostrar `trace_id`, `session_id`, nodos y backend FAISS. Explicar que la demostración generó 9 eventos y 2 chunks de contexto.
+**Presentador:**
 
-## 3:00–3:45 — Rendimiento y anomalía
+«La orquestación usa LangGraph. El router elige una ruta; la capa de herramientas prepara la recuperación documental o externa; después se integra la memoria, se registra la ejecución y el finalizer prepara la respuesta. Esta separación permite observar qué tarea está realizando el agente y manejar errores sin convertir una falla externa en una respuesta inventada.»
 
-Mostrar `docs/data/evidence/phase4_performance.json`:
+«La recuperación usa FAISS en las evidencias principales y combina similitud vectorial con señales léxicas, reordenamiento y reducción de redundancia. Chroma y una alternativa en memoria se mantienen como opciones, así que la aplicación no depende exclusivamente de FAISS.»
 
-- throughput 0.856375 consultas/s
-- end-to-end medio 1167.622322 ms
-- p95 1292.3121 ms
-- finalizer 1161.843967 ms medio
+## Diapositiva 5 — Evidencia y resultados de recuperación (2:20–3:10)
 
-"La anomalía principal es que el finalizer concentra casi todo el tiempo end-to-end."
+**En pantalla:** tabla comparativa baseline/híbrido; citar el JSON del benchmark.
 
-## 3:45–4:30 — Seguridad y resiliencia
+**Presentador:**
 
-Mostrar controles:
+«La evaluación usa un dataset pequeño y fijo: ocho fragmentos y diez consultas, con cinco ejecuciones. En ese conjunto, Recall@3 pasó de 0,15 a 0,65; MRR, de 0,15 a 0,583; y nDCG@3, de 0,163 a 0,602. La Precision@3 pasó de 0,067 a 0,233.»
 
-- PII redactado
-- prompt injection bloqueado
-- validación de salida
-- retry y circuit breaker
-- límite de nodos/reintentos
-- HMAC append-only y honeypot local
+«Esto muestra una mejora en el ranking para este dataset, no una garantía para cualquier documento. Quedaron cinco fallos de recuperación y 45 resultados parciales en las ejecuciones registradas; por eso la pertinencia de la evidencia todavía necesita revisión.»
 
-Advertir: fueron simulaciones locales; no constituyen pentesting externo.
+## Diapositiva 6 — Respuesta, fuentes y memoria (3:10–3:50)
 
-## 4:30–5:15 — Dashboard y Docker
+**En pantalla:** una respuesta de demostración con fuente, chunk y ubicación; vista de trace.
 
-Mostrar Streamlit en 8501, HTML en 8080 y API 8000 si está disponible. Mostrar también health checks y reinicio automático.
+**Presentador:**
 
-No mostrar `.env`, claves, terminales con secretos ni datos personales reales.
+«La respuesta debe permitir volver a la evidencia. La lista de fuentes incluye el documento y el fragmento, y la ubicación cuando está disponible. La API entrega las fuentes por separado para que una interfaz pueda presentarlas. La cita identifica el contexto recuperado; no prueba por sí sola que todas las frases estén perfectamente sustentadas.»
 
-## 5:15–5:45 — MCP y API
+«La memoria conserva continuidad por sesión mediante historial acotado y persistencia SQLite. Las trazas correlacionan `session_id` y `trace_id`, y registran eventos del flujo sin exponer claves. Los índices de documentos de Gradio viven en memoria: si se recrea el contenedor, hay que volver a cargar los archivos.»
 
-Explicar que MCP expone herramientas read-only y LangGraph conserva la orquestación.
+## Diapositiva 7 — Rendimiento y observabilidad (3:50–4:35)
 
-## 5:45–6:30 — Limitaciones y cierre
+**En pantalla:** métricas de `phase4_performance.json` y dashboard con fechas.
 
-"El corpus sigue siendo pequeño, las métricas requieren evaluación humana y Mistral/Gemini dependen de cuotas externas. El fallback local permite demostrar el sistema sin esas APIs."
+**Presentador:**
 
-Cerrar con las capacidades verificadas: RAG, memoria, trazabilidad, benchmark, seguridad y despliegue local.
+«En el benchmark de rendimiento del 24 de noviembre se midieron 40 ejecuciones. La latencia end-to-end media fue aproximadamente 2.009 milisegundos, el p95 aproximadamente 2.284 milisegundos y el throughput 0,498 consultas por segundo. El finalizer concentró cerca de 1.988 milisegundos de media.»
 
-## 6:30–7:00 — Respeto de tiempo y preguntas
+«El cuello de botella principal está en la generación/finalización, no en la búsqueda vectorial. Estas cifras son una medición local de esa fecha y ese equipo. El dashboard distingue estas métricas históricas del estado actual de la API y fecha los últimos resultados registrados de cada módulo.»
 
-Invitar a mostrar una segunda consulta o cerrar con la arquitectura.
+## Diapositiva 8 — Proveedores, seguridad y límites (4:35–5:25)
 
-## Preparación antes de grabar
+**En pantalla:** flujo Ollama principal → Mistral respaldo → fallback; controles y tabla de estados.
 
-1. Limpiar variables que puedan imprimir claves.
-2. Ejecutar `python tools/run_demo_presentation.py`.
-3. Ejecutar `python -m unittest tests.test_daikoku -q`.
-4. Abrir solo puertos necesarios.
-5. Ocultar terminales con logs externos 429/403.
-6. Enseñar primero la demo y luego la evidencia técnica.
+**Presentador:**
+
+«La configuración actual selecciona Ollama con `qwen3:4b` como generador principal y Mistral como respaldo. El contenedor y el modelo están presentes, pero la última consulta de Ollama registrada antes del rebuild agotó el timeout. Mistral devolvió HTTP 402. Por eso no presentaré ninguno como generación exitosa en esta comprobación. Gemini aparece solo como estado histórico; no es el proveedor activo del selector actual.»
+
+«En seguridad se probaron cuatro casos locales controlados: tres fueron bloqueados y no hubo efectos secundarios. Son pruebas simuladas, no un pentest ni una certificación. También siguen pendientes la evaluación humana formal y un aislamiento/autorización multiusuario más fuerte.»
+
+## Diapositiva 9 — Demostración en vivo (5:25–6:35)
+
+**En pantalla:** Gradio, una pregunta respondible por el documento y luego el dashboard.
+
+**Presentador:**
+
+«Voy a cargar un documento de prueba y hacer una pregunta cuya respuesta esté explícitamente ahí. Primero muestro el archivo cargado; luego la consulta, el progreso del agente y la respuesta con su fuente. Después abro el dashboard para diferenciar la salud de la API de los últimos resultados de los proveedores.»
+
+**Pasos del presentador:**
+
+1. Cargar el archivo de prueba y esperar la confirmación de ingesta.
+2. Preguntar por un concepto claramente presente en el documento.
+3. Mostrar respuesta, fuente, chunk y ubicación disponible.
+4. Abrir `http://localhost:8080` o `http://localhost:8501`.
+5. Señalar la fecha de benchmark y los timestamps de los módulos.
+
+**Si Ollama tarda o falla:** «El contenedor está disponible, pero la última inferencia registrada agotó el timeout; no voy a atribuir esta salida a Ollama. Mostraré la recuperación y las citas, y explicaré el fallback que quedó documentado.»  
+**Si falta el archivo o se reinició el stack:** vuelva a cargarlo; no use una respuesta anterior como prueba de ingesta de esta sesión.
+
+## Diapositiva 10 — Cierre (6:35–7:00)
+
+**En pantalla:** tres resultados, tres límites y agradecimiento.
+
+**Presentador:**
+
+«En síntesis, Daikoku integra ingesta documental, recuperación local prioritaria, respuestas trazables, memoria por sesión, observabilidad, una API y dashboards. El benchmark del corpus disponible muestra mejora de Recall@3 y nDCG@3 frente al baseline. El siguiente paso es validar más documentos con personas, obtener una generación Ollama repetible, resolver el acceso/cuota de Mistral y fortalecer la identidad por usuario antes de ofrecer el sistema fuera del entorno local. Muchas gracias; quedo atento a sus preguntas.»
+
+## Preparación previa
+
+- Ejecutar `docker compose config --quiet` y revisar `docker compose ps`.
+- Confirmar API `/health`, Gradio, Streamlit y dashboard HTML.
+- Volver a cargar el documento de demostración y comprobar sus referencias.
+- Abrir las evidencias `phase2_metrics.json`, `phase4_performance.json`, `phase14_red_blue.json` y `demo_ep3.json`.
+- No iniciar benchmarks externos ni cambiar `.env` durante la presentación.
+- Mantener una captura local del dashboard por si falla el CDN o la conectividad.
+- Completar nombres, curso, fecha e institución según las instrucciones de entrega.
+
+## Preguntas previsibles
+
+**¿Por qué RAG en lugar de consultar solo un modelo?**  
+«Para priorizar documentos propios, recuperar fragmentos verificables y exponer sus referencias. El modelo no sustituye el índice documental.»
+
+**¿Mistral ya está funcionando?**  
+«Está configurado como respaldo, pero la última solicitud registrada falló con HTTP 402. Configuración no equivale a cuota o acceso.»
+
+**¿El proyecto está listo para varios usuarios en Internet?**  
+«No. La validación corresponde a un entorno local. Aún se requiere identidad/autorización robusta, despliegue HTTPS, gestión de secretos y pruebas de aislamiento multiusuario.»
+
+**¿Las métricas demuestran que las respuestas son correctas?**  
+«No por sí solas. Miden el dataset y las reglas automatizadas; falta una evaluación humana formal.»

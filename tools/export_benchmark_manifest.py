@@ -61,7 +61,7 @@ def main() -> None:
         },
         "configuration": {
             "llm_provider_variable": "DAIKOKU_LLM_PROVIDER",
-            "provider_selection": "gemini/mistral/local",
+            "provider_selection": "ollama/mistral/local",
             "secrets_included": False,
             "session_ttl_days": "DAIKOKU_SESSION_TTL_DAYS",
         },
@@ -70,7 +70,7 @@ def main() -> None:
         "limitations": [
             "Las métricas del corpus fijo no sustituyen evaluación humana.",
             "Las respuestas externas dependen de disponibilidad y cuotas de proveedores.",
-            "Las comparaciones de modelos requieren habilitar Mistral/Gemini y cuota real.",
+            "La comparación local requiere Ollama activo; el respaldo Mistral depende de cuota API.",
         ],
     }
 

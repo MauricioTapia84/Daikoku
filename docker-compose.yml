@@ -7,6 +7,8 @@ services:
       - "7860:7860"
     env_file:
       - .env
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
     volumes:
       - daikoku_sessions:/app/data/sessions
       - daikoku_traces:/app/data/traces
@@ -25,7 +27,7 @@ services:
       dockerfile: Dockerfile
     environment:
       DAIKOKU_API_HEALTH_URL: http://daikoku-api:8000/health
-      DAIKOKU_LLM_PROVIDER: ${DAIKOKU_LLM_PROVIDER:-local}
+      DAIKOKU_LLM_PROVIDER: ${DAIKOKU_LLM_PROVIDER:-ollama}
     ports:
       - "8501:8501"
     volumes:
@@ -67,6 +69,8 @@ services:
     tty: true
     env_file:
       - .env
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
     volumes:
       - daikoku_sessions:/app/data/sessions
       - daikoku_traces:/app/data/traces
@@ -92,6 +96,8 @@ services:
       - "8000:8000"
     env_file:
       - .env
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
     volumes:
       - daikoku_sessions:/app/data/sessions
       - daikoku_traces:/app/data/traces
@@ -109,6 +115,28 @@ services:
           cpus: "1.00"
           memory: 512M
 
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_models:/root/.ollama
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  daikoku-node:
+    image: node:26-bookworm-slim
+    profiles: ["tools"]
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    entrypoint: ["node"]
+    command: ["--version"]
+
 volumes:
   daikoku_sessions:
   daikoku_traces:
+  ollama_models:

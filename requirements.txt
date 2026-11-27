@@ -11,7 +11,6 @@ langchain
 langchain-openai
 langchain-core
 langgraph
-google-genai
 psutil
 streamlit
 mcp<2

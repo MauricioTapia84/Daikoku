@@ -27,9 +27,9 @@ docker compose up -d --build
 docker compose ps
 ```
 
-`.env.example` configura el proveedor local para arrancar sin claves de Gemini o Mistral. Mantén `.env` local y no agregues secretos a Git.
+`.env.example` configura Ollama como proveedor principal y Mistral como respaldo. Ollama puede ejecutarse desde el servicio Docker incluido; el modelo configurado debe estar descargado. Mistral requiere acceso/cuota API válidos: una clave configurada no confirma que responda. Mantén `.env` local y no agregues secretos a Git.
 Los tokens API/MCP vacíos son solo para desarrollo local: configura credenciales fuertes antes de exponer servicios fuera de tu equipo.
-El dashboard Streamlit consulta `/health` para mostrar el estado del API y la configuración no secreta del proveedor. El dashboard HTML también consulta el estado de la API; sus métricas de calidad y rendimiento siguen procediendo de evidencia guardada.
+El dashboard Streamlit consulta `/health` para mostrar la salud de la API, la configuración no secreta y los timestamps del último resultado registrado por módulo. El dashboard HTML también consulta el estado de la API. Sus métricas de calidad y rendimiento proceden de benchmarks guardados; no son mediciones en vivo. Un proveedor configurado puede estar no disponible, y el estado de un módulo representa su último resultado, no una prueba continua.
 
 Servicios:
 
@@ -71,7 +71,8 @@ Después abre <http://localhost:7860>. Puedes pegar texto o adjuntar varios PDF,
 
 - [Checklist EP3](markdown/checklist_evaluacion_progreso.md)
 - [Informe técnico final](markdown/informe_tecnico_final.md)
-- [Guion de presentación](markdown/guion_presentacion_ep3.md)
+- [Guion oral de presentación EP3](markdown/guion_presentacion_ep3.md)
+- [Prompt maestro para generar el PowerPoint EP3](markdown/prompt_maestro_presentacion_ep3.md)
 - [Benchmark de recuperación](markdown/benchmark_retrieval.md)
 - [Observabilidad](markdown/observabilidad_produccion.md)
 - [Privacidad y seguridad](markdown/politica_privacidad_seguridad.md)

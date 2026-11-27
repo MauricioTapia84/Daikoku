@@ -17,6 +17,8 @@ Una fase solo se considera cerrada cuando existe:
 
 Las casillas marcadas con `[ ]` son trabajo pendiente real. Las casillas `[x]` representan capacidades que ya existen, aunque algunas requieren evidencia más sólida para EP3.
 
+**Actualización 2026-11-27:** las notas de evidencia fechadas antes de esta actualización son registros históricos. El estado vigente de proveedores, despliegue, benchmarks y pendientes se resume en [el informe técnico final](informe_tecnico_final.md); no se considera resuelta una tarea externa solo porque exista código o configuración.
+
 ---
 
 # Checklist final ordenado para alcanzar cumplimiento completo
@@ -65,7 +67,7 @@ Las casillas marcadas con `[ ]` son trabajo pendiente real. Las casillas `[x]` r
 - [x] 3.6 Calcular longitud promedio y variabilidad de respuestas.
 - [x] 3.7 Medir proporción de respuestas con contexto local, externo o mixto dentro del runner.
 - [x] 3.8 Medir proporción de respuestas sin evidencia suficiente.
-- [ ] 3.9 Medir diferencia entre respuestas generadas por fallback local y Gemini con clave habilitada.
+- [ ] 3.9 Medir diferencia entre el fallback local y un proveedor activo (Ollama/Mistral) cuando exista una respuesta real y reproducible.
 - [x] 3.10 Conservar datos de texto mínimo necesarios sin registrar documentos o secretos completos.
 
 ## 4. Latencia, rendimiento y uso de recursos
@@ -81,7 +83,7 @@ Las casillas marcadas con `[ ]` son trabajo pendiente real. Las casillas `[x]` r
 - [x] 4.9 Registrar uso de GPU si se habilita un modelo semántico avanzado.
 - [x] 4.10 Registrar cantidad de chunks enviados al contexto.
 - [x] 4.11 Registrar longitud aproximada del prompt y respuesta si la API lo permite.
-- [x] 4.12 Registrar costo estimado por llamada si Gemini queda habilitado.
+- [x] 4.12 Registrar costo estimado por llamada cuando se use un proveedor externo con facturación.
 - [x] 4.13 Implementar presupuesto máximo por sesión y por ejecución.
 - [x] 4.14 Implementar suspensión ante abuso o consumo ilimitado.
 
@@ -128,7 +130,7 @@ Las casillas marcadas con `[ ]` son trabajo pendiente real. Las casillas `[x]` r
 - [x] 6.11 Mostrar comparación por `top_k` y tamaño de chunk.
 - [x] 6.12 Mostrar evolución temporal de métricas.
 - [x] 6.13 Mostrar patrones y anomalías detectadas.
-- [x] 6.14 Mostrar estado de conectividad de Gemini y Wikipedia sin exponer claves.
+- [x] 6.14 Mostrar salud de API y último resultado de módulos (Ollama, Mistral, Wikipedia) sin exponer credenciales.
 - [x] 6.15 Añadir filtros por fecha, sesión, ruta y resultado.
 - [x] 6.16 Capturar imágenes del dashboard para informe y presentación.
 
@@ -222,7 +224,7 @@ Las anomalías son hallazgos reproducibles sobre el conjunto actual. No reemplaz
 - [x] 10.11 Implementar Human-in-the-loop antes de mutaciones externas.
 - [x] 10.12 Implementar autorización y roles completos si se expone como servicio.
 - [x] 10.13 Implementar principle of least privilege básico en herramientas de lectura y mutación.
-- [x] 10.14 Rotar la clave Gemini expuesta anteriormente y confirmar que no quedó activa.
+- [ ] 10.14 Rotar la clave Gemini expuesta anteriormente y confirmar externamente que no quedó activa.
 - [x] 10.15 Mantener claves exclusivamente en `.env`, excluido de Git.
 - [x] 10.16 Revisar `.gitignore` y excluir `.env` y patrones de secretos.
 - [x] 10.17 Bloquear consultas excesivas y consumo ilimitado.
@@ -258,12 +260,12 @@ Los controles implementados son preventivos y locales. No sustituyen pentesting,
 
 ## 11. Resiliencia y control de ejecución
 
-- [x] 11.1 Implementar timeout explícito en Gemini y Wikipedia.
+- [x] 11.1 Implementar timeout explícito en Ollama, Mistral y recuperación Wikipedia.
 - [x] 11.2 Implementar retry con backoff limitado.
 - [x] 11.3 Clasificar errores temporales y permanentes.
 - [x] 11.4 Definir máximo de reintentos por nodo.
 - [x] 11.5 Implementar circuit breaker persistente y compartido por servicio.
-- [x] 11.6 Mantener fallback ante Gemini no disponible.
+- [x] 11.6 Mantener fallback ante Ollama/Mistral no disponibles.
 - [x] 11.7 Mantener fallback ante backend vectorial no disponible.
 - [x] 11.8 Implementar detección básica de bucles mediante límites de ejecución.
 - [x] 11.9 Dar a cada ejecución un límite máximo de nodos.
@@ -286,7 +288,7 @@ Los controles implementados son preventivos y locales. No sustituyen pentesting,
 - Límites verificados: 12 nodos y 3 reintentos.
 - Health reportó backend FAISS y configuración de ambos proveedores sin exponer claves.
 
-Mistral y Gemini siguen sujetos a cuotas externas; la resiliencia local permite continuidad mediante el fallback sin bloqueo prolongado.
+Mistral depende de acceso/cuota externa. Gemini ya no es proveedor activo; la resiliencia busca continuar con Ollama y luego una respuesta local prudente.
 
 ## 12. API y despliegue profesional
 
@@ -443,7 +445,7 @@ MCP no delega razonamiento a herramientas externas; LangGraph sigue siendo el or
 - Manifiesto: `docs/data/evidence/benchmark_manifest.json`.
 - Diagramas: `docs/images/diagrama_arquitectura.png`, `docs/images/diagrama_flujo_rag.png`, `docs/images/Diagrama de exportación.png`.
 - Evidencia visual: `docs/images/tests_exitosos.png`, `dashboard.py`, `src/dashboard_data.py` y dashboards web/Streamlit.
-- Suite actual: 67 pruebas con resultado `OK`.
+- Suite ejecutada en esa fecha: 67 pruebas con resultado `OK` (registro histórico).
 
 ## 16. Presentación EP3
 
@@ -458,19 +460,20 @@ MCP no delega razonamiento a herramientas externas; LangGraph sigue siendo el or
 - [x] 16.9 Explicar controles de seguridad y privacidad.
 - [x] 16.10 Explicar limitaciones sin ocultarlas.
 - [x] 16.11 Utilizar lenguaje técnico e evidencia, no solo descripción del producto.
-- [x] 16.12 Ensayar una presentación de máximo 7 minutos.
+- [x] 16.12 Preparar un guion de presentación de máximo 7 minutos.
 - [ ] 16.13 Preparar un video limpio sin logs secretos o datos personales.
-- [x] 16.14 Preparar un modo demo que funcione aunque Gemini no esté disponible.
+- [x] 16.14 Preparar un modo demo que no dependa de Gemini ni requiera proveedores externos para la recuperación local.
 - [ ] 16.15 Incluir integrantes, repositorio y entrega según instrucciones institucionales.
 
 ### Evidencia de la sección 16 — 2026-11-24
 
-- Guion cronometrado de 6:30–7:00: `docs/markdown/guion_presentacion_ep3.md`.
+- Guion oral cronometrado de máximo 7 minutos: `docs/markdown/guion_presentacion_ep3.md`.
+- Prompt maestro del PowerPoint: `docs/markdown/prompt_maestro_presentacion_ep3.md`.
 - Demo local reproducible: `tools/run_demo_presentation.py`.
 - Evidencia de demo sin secretos: `docs/data/evidence/demo_ep3.json`.
 - Demo validada: proveedor `local`, sesión `demo_ep3`, 9 eventos y trace_id persistido.
 - Benchmark visible: Recall@3 0.15→0.65, MRR 0.15→0.583333 y nDCG@3 0.163093→0.602130.
-- Anomalía visible: finalizer medio 1161.843967 ms y p95 end-to-end 1292.3121 ms.
+- Anomalía visible (evidencia phase4 del 24-11): finalizer medio 1988.462860 ms y p95 end-to-end 2284.103600 ms.
 - Arquitectura: `docs/images/diagrama_arquitectura.png` y `docs/images/diagrama_flujo_rag.png`.
 - Dashboard: `dashboard.py`, `src/dashboard_data.py`, Streamlit y HTML/nginx.
 - Suite actual: 68 pruebas, resultado `OK`.
@@ -545,28 +548,24 @@ MCP no delega razonamiento a herramientas externas; LangGraph sigue siendo el or
 - Docker Compose ya fue ejecutado con salida exitosa y todos los componentes tienen contenedores definidos.
 - El dashboard HTML/Bootstrap y su evidencia responsive están implementados.
 - Las clases de seguridad y resiliencia actuales siguen incompletas aunque Docker esté operativo.
-- La clave Gemini expuesta anteriormente debe considerarse comprometida y rotarse.
-- El proyecto requiere una API HTTP formal; actualmente usa Gradio y servicios aislados.
+- La clave Gemini expuesta anteriormente debe considerarse comprometida hasta confirmar revocación en Google.
+- La API HTTP ya está implementada; aún falta identidad/autorización de sesión más fuerte para un despliegue multiusuario.
 - Los notebooks del profesor contienen señales de OWASP, Red Team/Blue Team y pentesting, pero no deben ejecutarse como pruebas ofensivas contra sistemas reales.
 
 ### Prioridad 1 antes de entrega
 
-1. Completar verificación HTTP de los tres contenedores y guardar capturas.
-2. Añadir health checks y restart policies a Compose.
-3. Rotar la clave Gemini y eliminarla de `.env`, logs, terminales e historial Git.
-4. Documentar benchmark final con versión, dependencias y backend.
-5. Completar evaluación humana de calidad y límites de las métricas automáticas.
-6. Implementar timeout y retry de Gemini/Wikipedia.
-7. Añadir PII, prompt injection y payload splitting como controles probables.
-8. Completar informe técnico, dashboard final y presentación con evidencias reales.
+1. Repetir y guardar evidencia de una generación Ollama posterior al rebuild.
+2. Resolver y comprobar el acceso/cuota real de Mistral.
+3. Confirmar revocación externa de cualquier credencial histórica expuesta.
+4. Completar evaluación humana de calidad y límites de métricas automáticas.
+5. Completar video EP3 e incluir datos institucionales.
 
 ### Prioridad 2 para nivel profesional
 
-1. Añadir FastAPI, autenticación y rate limiting.
-2. Implementar checkpoints LangGraph y persistencia fuerte por sesión.
-3. Añadir búsqueda híbrida, reranking y Self-RAG limitado.
-4. Integrar OpenTelemetry o Langfuse/LangSmith.
-5. Completar HTTPS, secretos administrados, staging, CI/CD y backups.
+1. Completar aislamiento y autorización robustos por usuario/sesión en API.
+2. Completar HTTPS, gestión externa de secretos, staging y logs centralizados.
+3. Ampliar el corpus y reducir la latencia del finalizer con evaluación antes/después.
+4. Validar OCR y extracción tabular con archivos representativos.
 
 ## 19. Soporte multi-proveedor LLM
 
@@ -574,13 +573,13 @@ MCP no delega razonamiento a herramientas externas; LangGraph sigue siendo el or
 - [x] 19.2 Añadir lectura segura de `MISTRAL_API_KEY` desde `.env` o entorno.
 - [x] 19.3 Integrar SDK Mistral compatible con la versión instalada.
 - [x] 19.4 Implementar modelo `mistral-small-latest` como modelo inicial.
-- [x] 19.5 Mantener Gemini como proveedor alternativo.
+- [x] 19.5 Configurar Ollama como proveedor principal y Mistral como respaldo.
 - [x] 19.6 Mantener fallback local sin proveedor externo.
 - [x] 19.7 Añadir pruebas unitarias de selección y fallback.
 - [x] 19.8 Verificar carga de la clave Mistral sin exponerla.
-- [ ] 19.9 Confirmar una respuesta exitosa de Mistral al aumentar o habilitar cuota.
-- [ ] 19.10 Confirmar una respuesta exitosa de Gemini al habilitar facturación/acceso.
-- [ ] 19.11 Comparar calidad, latencia y costo entre Mistral y Gemini.
+- [ ] 19.9 Confirmar una generación exitosa de Ollama posterior al último rebuild.
+- [ ] 19.10 Confirmar una respuesta exitosa de Mistral al resolver acceso/cuota.
+- [ ] 19.11 Comparar calidad, latencia y costo entre Ollama y Mistral con respuestas reales.
 - [ ] 19.12 Exportar el proveedor utilizado en trazabilidad y dashboard.
 - [ ] 19.13 Implementar retry/backoff por proveedor.
 - [ ] 19.14 Implementar timeout y circuit breaker por proveedor.

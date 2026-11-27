@@ -2,8 +2,11 @@ import json
 import os
 import tempfile
 import unittest
+import uuid
 from unittest import mock
 from pathlib import Path
+
+import requests
 
 from src.agente import AgentState, DaikokuAgent
 from src.generacion import generate_answer
@@ -14,6 +17,11 @@ from src.retrieval import VectorStore
 
 
 class TestDaikoku(unittest.TestCase):
+    def setUp(self):
+        provider = mock.patch.dict(os.environ, {"DAIKOKU_LLM_PROVIDER": "local"}, clear=False)
+        provider.start()
+        self.addCleanup(provider.stop)
+
     def test_extract_text_from_txt(self):
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as handle:
             handle.write("Neural networks learn patterns from data using layers and weights.")
@@ -64,6 +72,172 @@ class TestDaikoku(unittest.TestCase):
         finally:
             os.unlink(temp_path)
 
+    def test_ingest_pdf_keeps_page_location_for_citations(self):
+        import sys
+        from types import ModuleType, SimpleNamespace
+
+        with tempfile.NamedTemporaryFile("wb", suffix=".pdf", delete=False) as handle:
+            temp_path = handle.name
+
+        fake_pypdf = ModuleType("pypdf")
+        fake_pypdf.PdfReader = lambda path: SimpleNamespace(pages=[
+            SimpleNamespace(extract_text=lambda: "Primera página con evidencia."),
+            SimpleNamespace(extract_text=lambda: "Segunda página con detalles."),
+        ])
+        try:
+            with mock.patch.dict(sys.modules, {"pypdf": fake_pypdf}):
+                agent = DaikokuAgent()
+                chunks = agent.ingest_file(temp_path, session_id="pdf-session")
+
+            self.assertEqual(len(chunks), 2)
+            locations = [
+                document["metadata"]["location"]
+                for document in agent.session_stores["pdf-session"].documents
+            ]
+            self.assertEqual(locations, [{"page": 1}, {"page": 2}])
+        finally:
+            os.unlink(temp_path)
+
+    def test_ingest_csv_preserves_table_headers_and_row_location(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8", newline="") as handle:
+            handle.write("Concepto,Descripción\nGNN,Red neuronal sobre grafos\n")
+            temp_path = handle.name
+
+        try:
+            agent = DaikokuAgent()
+            agent.ingest_file(temp_path, session_id="csv-session")
+            document = agent.session_stores["csv-session"].documents[0]
+            self.assertIn("Concepto=GNN", document["text"])
+            self.assertEqual(document["metadata"]["location"], {"row_start": 2, "row_end": 2})
+        finally:
+            os.unlink(temp_path)
+
+    def test_ingest_xlsx_preserves_sheet_location(self):
+        import sys
+        from types import ModuleType, SimpleNamespace
+
+        with tempfile.NamedTemporaryFile("wb", suffix=".xlsx", delete=False) as handle:
+            temp_path = handle.name
+
+        worksheet = SimpleNamespace(
+            title="Conceptos",
+            iter_rows=lambda values_only: iter([
+                ("Término", "Definición"),
+                ("GNN", "Red neuronal sobre grafos"),
+            ]),
+        )
+        fake_openpyxl = ModuleType("openpyxl")
+        fake_openpyxl.load_workbook = lambda *args, **kwargs: SimpleNamespace(worksheets=[worksheet])
+        try:
+            with mock.patch.dict(sys.modules, {"openpyxl": fake_openpyxl}):
+                agent = DaikokuAgent()
+                agent.ingest_file(temp_path, session_id="xlsx-session")
+            document = agent.session_stores["xlsx-session"].documents[0]
+            self.assertIn("Término=GNN", document["text"])
+            self.assertEqual(document["metadata"]["location"]["sheet"], "Conceptos")
+        finally:
+            os.unlink(temp_path)
+
+    def test_ingest_pptx_preserves_slide_location(self):
+        import sys
+        from types import ModuleType, SimpleNamespace
+
+        with tempfile.NamedTemporaryFile("wb", suffix=".pptx", delete=False) as handle:
+            temp_path = handle.name
+
+        shape = SimpleNamespace(has_table=False, has_text_frame=True, text="Evidencia de la diapositiva.")
+        fake_pptx = ModuleType("pptx")
+        fake_pptx.Presentation = lambda path: SimpleNamespace(slides=[SimpleNamespace(shapes=[shape])])
+        try:
+            with mock.patch.dict(sys.modules, {"pptx": fake_pptx}):
+                agent = DaikokuAgent()
+                agent.ingest_file(temp_path, session_id="pptx-session")
+            document = agent.session_stores["pptx-session"].documents[0]
+            self.assertEqual(document["metadata"]["location"]["slide"], 1)
+        finally:
+            os.unlink(temp_path)
+
+    def test_scanned_pdf_ocr_is_optional_and_reports_missing_packages(self):
+        import sys
+        from types import ModuleType, SimpleNamespace
+        from src.ingesta import extract_document_sections
+
+        with tempfile.NamedTemporaryFile("wb", suffix=".pdf", delete=False) as handle:
+            temp_path = handle.name
+
+        fake_pypdf = ModuleType("pypdf")
+        fake_pypdf.PdfReader = lambda path: SimpleNamespace(
+            pages=[SimpleNamespace(extract_text=lambda: "")]
+        )
+        try:
+            with mock.patch.dict(os.environ, {"DAIKOKU_ENABLE_OCR": "true"}):
+                with mock.patch.dict(sys.modules, {
+                    "pypdf": fake_pypdf,
+                    "pypdfium2": None,
+                    "pytesseract": None,
+                }):
+                    with self.assertRaisesRegex(ValueError, "faltan pypdfium2 o pytesseract"):
+                        extract_document_sections(temp_path)
+        finally:
+            os.unlink(temp_path)
+
+    def test_ingest_rejects_file_without_extractable_text(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as handle:
+            temp_path = handle.name
+
+        try:
+            with self.assertRaisesRegex(ValueError, "No se encontró texto analizable"):
+                DaikokuAgent().ingest_file(temp_path)
+        finally:
+            os.unlink(temp_path)
+
+    def test_session_document_indexes_are_isolated(self):
+        agent = DaikokuAgent()
+        agent.add_documents(
+            ["El método Quasar analiza únicamente muestras de laboratorio."],
+            session_id="session-a",
+        )
+
+        self.assertTrue(agent.buscar_documentos("método Quasar muestras", session_id="session-a"))
+        self.assertEqual(agent.buscar_documentos("método Quasar muestras", session_id="session-b"), [])
+
+    def test_follow_up_detection_does_not_match_eso_inside_pesos(self):
+        agent = DaikokuAgent()
+        state = AgentState(
+            question="¿Cómo se ajustan los pesos?",
+            history=[{"role": "assistant", "content": "Respuesta anterior sobre aprendizaje."}],
+        )
+
+        result = agent._router_node(state.to_dict())
+
+        self.assertEqual(result["question"], "¿Cómo se ajustan los pesos?")
+
+    def test_answer_response_preserves_real_source_location(self):
+        agent = DaikokuAgent()
+        session_id = f"citation-{uuid.uuid4().hex}"
+        agent.add_documents(
+            [{
+                "text": "El aprendizaje ajusta los pesos de las conexiones neuronales.",
+                "metadata": {
+                    "source": "redes.pdf",
+                    "title": "redes.pdf",
+                    "chunk_id": 2,
+                    "document_type": "pdf",
+                    "location": {"page": 4},
+                },
+            }],
+            session_id=session_id,
+        )
+        with mock.patch("src.agente.generate_answer", return_value="El aprendizaje ajusta pesos."):
+            result = agent.answer_with_sources(
+                "El aprendizaje ajusta los pesos de las conexiones neuronales.",
+                session_id=session_id,
+            )
+
+        self.assertEqual(result["sources"][0]["source"], "redes.pdf")
+        self.assertEqual(result["sources"][0]["location"], {"page": 4})
+        self.assertIn("pág. 4", result["answer"])
+
     def test_gradio_form_uses_spanish_labels_and_supported_uploads(self):
         import main
 
@@ -92,7 +266,11 @@ class TestDaikoku(unittest.TestCase):
 
         progress = mock.Mock()
         with mock.patch.object(main, "agent") as agent:
-            agent.answer.return_value = "Respuesta de prueba."
+            agent.answer_with_sources.return_value = {
+                "answer": "Respuesta de prueba.",
+                "sources": [],
+                "trace_id": "test-trace",
+            }
             agent.ingest_file.return_value = ["Contenido recuperable de clase."]
             answer = main.handle_chat(
                 "¿Qué explica?",
@@ -100,14 +278,17 @@ class TestDaikoku(unittest.TestCase):
                 "",
                 "C:\\documentos\\clase.md",
                 progress=progress,
+                request=mock.Mock(session_hash="test-session"),
             )
 
         self.assertEqual(answer, ("Respuesta de prueba.", None))
-        agent.ingest_file.assert_called_once_with("C:\\documentos\\clase.md")
-        self.assertEqual(agent.answer.call_args.args[0], "¿Qué explica?")
-        self.assertEqual(agent.answer.call_args.kwargs["context"], ["Contenido recuperable de clase."])
-        self.assertEqual(agent.answer.call_args.kwargs["session_id"], "gradio-chat")
-        agent.answer.call_args.kwargs["progress_callback"]("Buscando documentos...")
+        agent.ingest_file.assert_called_once_with(
+            "C:\\documentos\\clase.md",
+            session_id="gradio-test-session",
+        )
+        self.assertEqual(agent.answer_with_sources.call_args.args[0], "¿Qué explica?")
+        self.assertEqual(agent.answer_with_sources.call_args.kwargs["session_id"], "gradio-test-session")
+        agent.answer_with_sources.call_args.kwargs["progress_callback"]("Buscando documentos...")
         self.assertTrue(any(
             "clase.md" in str(call) and "indexados 1 fragmento" in str(call)
             for call in progress.call_args_list
@@ -194,7 +375,7 @@ class TestDaikoku(unittest.TestCase):
             ],
             domain="documentos_academicos_universitarios",
         )
-        self.assertIn("El modo local no sintetiza", answer)
+        self.assertIn("Evidencia de los documentos académicos", answer)
         self.assertIn("redes neuronales", answer.lower())
 
     def test_translation_module_translates_only_the_supplied_evidence(self):
@@ -211,68 +392,98 @@ class TestDaikoku(unittest.TestCase):
 
     def test_local_mode_translates_matching_english_evidence(self):
         context = ["PointNet is a neural network that uses a shared MLP per point."]
+        fake_ollama = mock.Mock()
+        fake_ollama.json.return_value = {
+            "message": {"content": "PointNet procesa nubes de puntos con una red neuronal."}
+        }
         with mock.patch.dict(os.environ, {
             "DAIKOKU_LLM_PROVIDER": "local",
-            "MISTRAL_API_KEY": "test-mistral-key",
+            "OLLAMA_BASE_URL": "http://ollama.test:11434",
+            "OLLAMA_MODEL": "qwen3:4b",
+            "OLLAMA_TIMEOUT_MS": "8000",
         }, clear=False):
-            with mock.patch("src.generacion._read_google_api_key", return_value=None):
-                with mock.patch("src.generacion.Mistral") as fake_mistral:
-                    fake_client = mock.Mock()
-                    fake_client.chat.complete.return_value.choices = [
-                        mock.Mock(message=mock.Mock(content="PointNet procesa nubes de puntos con una red neuronal."))
-                    ]
-                    fake_mistral.return_value = fake_client
-                    answer = generate_answer("¿Qué es PointNet?", context)
+            with mock.patch("src.generacion.requests.post", return_value=fake_ollama) as ollama:
+                answer = generate_answer("¿Qué es PointNet?", context)
 
         self.assertIn("PointNet procesa", answer)
-        prompt = fake_client.chat.complete.call_args.kwargs["messages"][0]["content"]
+        prompt = ollama.call_args.kwargs["json"]["messages"][0]["content"]
         self.assertIn("Traduce fielmente al español", prompt)
 
     def test_translation_tries_the_alternate_provider_when_the_selected_one_fails(self):
         context = ["PointNet is a neural network that uses a shared MLP per point."]
         statuses = []
-        fake_gemini = mock.Mock()
-        fake_gemini.models.generate_content.return_value = mock.Mock(
-            text="PointNet procesa nubes de puntos con una red neuronal."
-        )
+        fake_ollama = mock.Mock()
+        fake_ollama.json.return_value = {
+            "message": {"content": "PointNet procesa nubes de puntos con una red neuronal."}
+        }
         with mock.patch.dict(os.environ, {
             "DAIKOKU_LLM_PROVIDER": "mistral",
             "MISTRAL_API_KEY": "test-mistral-key",
-            "GOOGLE_API_KEY": "test-gemini-key",
+            "OLLAMA_BASE_URL": "http://ollama.test:11434",
+            "OLLAMA_MODEL": "qwen3:4b",
+            "OLLAMA_TIMEOUT_MS": "8000",
         }, clear=False):
             with mock.patch("src.generacion.Mistral", side_effect=RuntimeError("unavailable")) as mistral:
-                with mock.patch("src.generacion.genai", mock.Mock()):
-                    with mock.patch("src.generacion._get_gemini_client", return_value=fake_gemini):
-                        answer = generate_answer(
-                            "¿Qué es PointNet?",
-                            context,
-                            status_callback=statuses.append,
-                        )
+                with mock.patch("src.generacion.requests.post", return_value=fake_ollama) as ollama:
+                    answer = generate_answer(
+                        "¿Qué es PointNet?",
+                        context,
+                        status_callback=statuses.append,
+                    )
 
         self.assertIn("PointNet procesa", answer)
         mistral.assert_called_once()
         self.assertTrue(any(item.get("module") == "mistral" and item.get("status") == "failed" for item in statuses))
-        self.assertTrue(any(item.get("module") == "gemini" and item.get("status") == "ok" for item in statuses))
+        self.assertTrue(any(item.get("module") == "ollama" and item.get("status") == "ok" for item in statuses))
+        ollama.assert_called_once()
 
-    def test_translation_failure_uses_spanish_wikipedia_as_answer_evidence(self):
+    def test_translation_failure_keeps_local_and_wikipedia_evidence(self):
         from src.generacion import TRANSLATION_FAILURE_MESSAGE
 
         agent = DaikokuAgent()
+        local = "Neural networks are computational models that learn patterns from data."
         wikipedia = "Las redes neuronales son modelos computacionales que aprenden patrones."
+        local_record = {
+            "text": local,
+            "metadata": {
+                "source": "redes-neuronales.pdf",
+                "title": "redes-neuronales.pdf",
+                "chunk_id": 1,
+            },
+        }
+        wikipedia_record = {
+            "text": wikipedia,
+            "metadata": {
+                "source": "Wikipedia (es)",
+                "title": "Red neuronal artificial",
+                "url": "https://es.wikipedia.org/wiki/Red_neuronal_artificial",
+                "document_type": "web",
+                "language": "es",
+            },
+        }
         state = AgentState(
             question="¿Qué son las redes neuronales?",
-            context=["Neural networks are computational models that learn patterns."],
+            context=[local],
+            sources=[local],
             session_id="translation_wikipedia_fallback_test",
             trace_id="private-translation-trace",
+            metadata={"source_records": [local_record]},
         )
         with mock.patch("src.agente.generate_answer", return_value=TRANSLATION_FAILURE_MESSAGE):
-            with mock.patch.object(agent, "buscar_contexto_externo", return_value=[wikipedia]):
+            with mock.patch.object(agent, "buscar_contexto_externo", return_value=[wikipedia_record]):
                 result = agent._finalizer_node(state.to_dict())
 
+        self.assertIn(local, result["answer"])
         self.assertIn(wikipedia, result["answer"])
-        self.assertIn("Según Wikipedia en español", result["answer"])
-        self.assertEqual(result["context"], [wikipedia])
-        self.assertEqual(result["sources"], [wikipedia])
+        self.assertIn("redes-neuronales.pdf", result["answer"])
+        self.assertIn("Red neuronal artificial", result["answer"])
+        self.assertEqual(result["context"], [local, wikipedia])
+        self.assertEqual(result["external_context"], [wikipedia])
+        self.assertEqual(result["sources"], [local, wikipedia])
+        self.assertEqual(
+            result["metadata"]["source_records"],
+            [local_record, wikipedia_record],
+        )
         statuses = [
             event for event in agent.get_persistent_session_events(state.session_id)
             if event.get("event") == "module_status"
@@ -281,28 +492,33 @@ class TestDaikoku(unittest.TestCase):
 
     def test_local_mode_presents_spanish_wikipedia_evidence_as_answer(self):
         agent = DaikokuAgent()
-        evidence = (
-            "Red neuronal artificial: En el aprendizaje automático, una red neuronal artificial "
-            "es un modelo inspirado en redes biológicas."
-        )
+        local_evidence = "El entrenamiento ajusta los pesos mediante ejemplos etiquetados."
+        wikipedia_evidence = "Una red neuronal artificial se compone de neuronas conectadas."
         state = AgentState(
             question="¿Qué son las redes neuronales?",
-            context=[evidence],
-            external_context=[evidence],
-            sources=[evidence],
+            context=[local_evidence],
+            external_context=[wikipedia_evidence],
+            sources=[local_evidence, wikipedia_evidence],
             session_id="local_wikipedia_answer_test",
+            metadata={
+                "source_records": [
+                    {"text": local_evidence, "metadata": {"source": "apuntes.pdf", "title": "apuntes.pdf"}},
+                    {"text": wikipedia_evidence, "metadata": {"source": "Wikipedia (es)", "title": "Red neuronal artificial"}},
+                ],
+            },
         )
         with mock.patch(
             "src.agente.generate_answer",
-            return_value="El modo local no sintetiza texto; estos son los fragmentos coincidentes.",
+            return_value=f"Evidencia de los documentos académicos disponibles: «{local_evidence}».",
         ):
             result = agent._finalizer_node(state.to_dict())
 
-        self.assertIn("Según Wikipedia en español", result["answer"])
-        self.assertIn(evidence, result["answer"])
+        self.assertIn("Wikipedia en español", result["answer"])
+        self.assertIn(local_evidence, result["answer"])
+        self.assertIn(wikipedia_evidence, result["answer"])
         self.assertNotIn("modo local no sintetiza", result["answer"].lower())
-        self.assertEqual(result["context"], [evidence])
-        self.assertEqual(result["sources"], [evidence])
+        self.assertEqual(result["context"], [local_evidence, wikipedia_evidence])
+        self.assertEqual(result["sources"], [local_evidence, wikipedia_evidence])
         statuses = [
             event for event in agent.get_persistent_session_events(state.session_id)
             if event.get("event") == "module_status"
@@ -314,7 +530,10 @@ class TestDaikoku(unittest.TestCase):
 
     def test_local_mode_does_not_return_english_evidence_without_translation(self):
         with mock.patch("src.generacion.get_llm_provider", return_value="local"):
-            with mock.patch("src.generacion._read_google_api_key", return_value=None):
+            with mock.patch(
+                "src.generacion.requests.post",
+                side_effect=requests.ConnectionError("Ollama no disponible"),
+            ):
                 with mock.patch("src.generacion._read_env_value", return_value=None):
                     answer = generate_answer(
                         "¿Qué son las redes neuronales?",
@@ -331,7 +550,10 @@ class TestDaikoku(unittest.TestCase):
             "DAIKOKU_LLM_PROVIDER": "local",
             "MISTRAL_API_KEY": "test-mistral-key",
         }, clear=False):
-            with mock.patch("src.generacion._read_google_api_key", return_value=None):
+            with mock.patch(
+                "src.generacion.requests.post",
+                side_effect=requests.ConnectionError("Ollama no disponible"),
+            ):
                 with mock.patch("src.generacion.Mistral", side_effect=RuntimeError("unavailable")):
                     answer = generate_answer(
                         "¿Qué son las redes neuronales?",
@@ -349,7 +571,10 @@ class TestDaikoku(unittest.TestCase):
             "DAIKOKU_LLM_PROVIDER": "local",
             "MISTRAL_API_KEY": "test-mistral-key",
         }, clear=False):
-            with mock.patch("src.generacion._read_google_api_key", return_value=None):
+            with mock.patch(
+                "src.generacion.requests.post",
+                side_effect=requests.ConnectionError("Ollama no disponible"),
+            ):
                 with mock.patch("src.generacion.Mistral") as fake_mistral:
                     fake_client = mock.Mock()
                     fake_client.chat.complete.return_value.choices = [
@@ -389,7 +614,10 @@ class TestDaikoku(unittest.TestCase):
             "DAIKOKU_LLM_PROVIDER": "local",
             "MISTRAL_API_KEY": "test-mistral-key",
         }, clear=False):
-            with mock.patch("src.generacion._read_google_api_key", return_value=None):
+            with mock.patch(
+                "src.generacion.requests.post",
+                side_effect=requests.ConnectionError("Ollama no disponible"),
+            ):
                 with mock.patch("src.generacion.Mistral") as fake_mistral:
                     fake_client = mock.Mock()
                     fake_client.chat.complete.return_value.choices = [
@@ -449,66 +677,109 @@ class TestDaikoku(unittest.TestCase):
 
     def test_provider_timeout_rejects_out_of_range_values(self):
         with mock.patch.dict(os.environ, {
-            "DAIKOKU_LLM_PROVIDER": "gemini",
+            "DAIKOKU_LLM_PROVIDER": "mistral",
             "DAIKOKU_PROVIDER_TIMEOUT_MS": "100",
         }, clear=False):
             with self.assertRaisesRegex(ValueError, "entre 250 y 60000"):
                 generate_answer("¿Qué explica?", ["Evidencia pertinente."])
 
-    def test_generate_answer_falls_back_locally_when_mistral_and_gemini_fail(self):
+    def test_ollama_is_the_default_provider(self):
+        from src.generacion import get_llm_provider
+
+        with mock.patch("src.generacion._read_env_value", return_value=None):
+            self.assertEqual(get_llm_provider(), "ollama")
+
+    def test_ollama_timeout_rejects_out_of_range_values(self):
+        from src.generacion import _get_ollama_timeout_ms
+
+        with mock.patch.dict(os.environ, {"OLLAMA_TIMEOUT_MS": "500"}, clear=False):
+            with self.assertRaisesRegex(ValueError, "entre 1000 y 300000"):
+                _get_ollama_timeout_ms()
+
+    def test_generate_answer_falls_back_locally_when_ollama_and_mistral_fail(self):
         with mock.patch.dict(os.environ, {
-            "DAIKOKU_LLM_PROVIDER": "mistral",
+            "DAIKOKU_LLM_PROVIDER": "ollama",
+            "OLLAMA_TIMEOUT_MS": "1000",
             "MISTRAL_API_KEY": "test-mistral-key",
         }, clear=False):
-            with mock.patch("src.generacion.Mistral") as fake_mistral:
-                fake_mistral.side_effect = RuntimeError("provider unavailable")
-                with mock.patch("src.generacion._get_gemini_client", return_value=None):
+            with mock.patch(
+                "src.generacion.requests.post",
+                side_effect=requests.ConnectionError("Ollama no disponible"),
+            ):
+                with mock.patch("src.generacion.Mistral") as fake_mistral:
+                    fake_mistral.side_effect = RuntimeError("provider unavailable")
                     result = generate_answer(
                         "¿Qué son las redes neuronales?",
                         ["Las redes neuronales aprenden patrones ajustando pesos."],
                     )
 
-                self.assertIn("El modo local no sintetiza", result)
+                self.assertIn("Evidencia de los documentos académicos", result)
                 self.assertIn("redes neuronales", result.lower())
 
-    def test_generate_answer_uses_gemini_when_api_key_is_present(self):
+    def test_generate_answer_uses_ollama_when_selected(self):
         with mock.patch.dict(os.environ, {
-            "DAIKOKU_LLM_PROVIDER": "gemini",
-            "DAIKOKU_PROVIDER_TIMEOUT_MS": "3500",
+            "DAIKOKU_LLM_PROVIDER": "ollama",
+            "OLLAMA_BASE_URL": "http://localhost:11434/",
+            "OLLAMA_MODEL": "qwen3:4b",
+            "OLLAMA_TIMEOUT_MS": "8500",
             "DAIKOKU_MAX_OUTPUT_TOKENS": "512",
-            "GOOGLE_API_KEY": "test-key",
         }, clear=False):
-            with mock.patch("src.generacion.genai") as fake_genai:
-                fake_client = mock.Mock()
-                fake_response = mock.Mock()
-                fake_response.text = "Respuesta generada por Gemini."
-                fake_client.models.generate_content.return_value = fake_response
-                fake_genai.Client.return_value = fake_client
-
+            fake_response = mock.Mock()
+            fake_response.json.return_value = {
+                "message": {"content": "Respuesta generada por Ollama."}
+            }
+            with mock.patch("src.generacion.requests.post", return_value=fake_response) as ollama:
                 result = generate_answer(
                     "¿Qué son las redes neuronales?",
                     ["Contexto de prueba sobre redes neuronales."],
                     domain="documentos_academicos_universitarios",
                 )
 
-                self.assertEqual(result, "Respuesta generada por Gemini.")
-                fake_genai.Client.assert_called_once_with(
-                    api_key="test-key",
-                    http_options={"timeout": 3500, "retry_options": {"attempts": 1}},
+                self.assertEqual(result, "Respuesta generada por Ollama.")
+                ollama.assert_called_once_with(
+                    "http://localhost:11434/api/chat",
+                    json={
+                        "model": "qwen3:4b",
+                        "messages": [{"role": "user", "content": mock.ANY}],
+                        "stream": False,
+                        "options": {"num_predict": 512},
+                    },
+                    timeout=8.5,
                 )
-                fake_client.models.generate_content.assert_called_once_with(
-                    model="gemini-2.5-flash",
-                    contents=mock.ANY,
-                    config={"max_output_tokens": 512},
-                )
-                self.assertEqual(
-                    fake_client.models.generate_content.call_args.kwargs["config"]["max_output_tokens"],
-                    512,
-                )
-                self.assertEqual(
-                    fake_genai.Client.call_args.kwargs["http_options"],
-                    {"timeout": 3500, "retry_options": {"attempts": 1}},
-                )
+                fake_response.raise_for_status.assert_called_once_with()
+
+    def test_ollama_falls_back_to_mistral_when_unavailable(self):
+        statuses = []
+        with mock.patch.dict(os.environ, {
+            "DAIKOKU_LLM_PROVIDER": "ollama",
+            "OLLAMA_TIMEOUT_MS": "1000",
+            "MISTRAL_API_KEY": "test-mistral-key",
+        }, clear=False):
+            with mock.patch(
+                "src.generacion.requests.post",
+                side_effect=requests.ConnectionError("Ollama no disponible"),
+            ):
+                with mock.patch("src.generacion.Mistral") as fake_mistral:
+                    fake_client = mock.Mock()
+                    fake_client.chat.complete.return_value.choices = [
+                        mock.Mock(message=mock.Mock(content="Respuesta secundaria de Mistral."))
+                    ]
+                    fake_mistral.return_value = fake_client
+                    result = generate_answer(
+                        "¿Qué son las redes neuronales?",
+                        ["Las redes neuronales aprenden patrones."],
+                        status_callback=statuses.append,
+                    )
+
+        self.assertEqual(result, "Respuesta secundaria de Mistral.")
+        self.assertTrue(any(
+            item.get("module") == "ollama" and item.get("status") == "failed"
+            for item in statuses
+        ))
+        self.assertTrue(any(
+            item.get("module") == "mistral" and item.get("status") == "ok"
+            for item in statuses
+        ))
 
     def test_provider_errors_report_account_access_and_billing_hints(self):
         from src.generacion import _provider_error_details
@@ -518,12 +789,19 @@ class TestDaikoku(unittest.TestCase):
                 self.status_code = status_code
 
         self.assertEqual(
-            _provider_error_details("gemini", ProviderError(403)),
-            ("PermissionDenied", "habilita facturación y acceso a Gemini para el proyecto"),
+            _provider_error_details("ollama", ProviderError(404)),
+            (
+                "ModelNotFound",
+                "descarga el modelo configurado con «ollama pull» y revisa OLLAMA_MODEL",
+            ),
         )
         self.assertEqual(
             _provider_error_details("mistral", ProviderError(402)),
-            ("PaymentRequired", "habilita una suscripción o presupuesto de API en Mistral"),
+            ("PaymentRequired", "revisa saldo y facturación de API en Mistral AI Studio; Education no incluye automáticamente acceso a la API"),
+        )
+        self.assertEqual(
+            _provider_error_details("mistral", ProviderError(429)),
+            ("RateLimited", "revisa los límites de solicitudes/tokens de la organización en Mistral"),
         )
 
     def test_langgraph_answer(self):
@@ -1188,28 +1466,28 @@ class TestDaikoku(unittest.TestCase):
                 "module_status",
                 "academic_domain",
                 "academic_case",
-                module="gemini",
+                module="ollama",
                 status="failed",
-                error_type="PermissionDenied",
-                error_hint="habilita facturación y acceso a Gemini para el proyecto",
+                error_type="ProviderUnavailable",
+                error_hint="inicia Ollama y verifica OLLAMA_BASE_URL",
                 trace_id="private-trace",
             )
             store.append(
                 "task_progress",
                 "academic_domain",
                 "academic_case",
-                task="Consultando Gemini...",
+                task="Consultando Ollama...",
                 trace_id="private-trace",
             )
 
             status = store.operational_status()
 
-        self.assertEqual(status["modules"]["gemini"]["status"], "failed")
+        self.assertEqual(status["modules"]["ollama"]["status"], "failed")
         self.assertEqual(
-            status["modules"]["gemini"]["error_hint"],
-            "habilita facturación y acceso a Gemini para el proyecto",
+            status["modules"]["ollama"]["error_hint"],
+            "inicia Ollama y verifica OLLAMA_BASE_URL",
         )
-        self.assertEqual(status["last_task"]["task"], "Consultando Gemini...")
+        self.assertEqual(status["last_task"]["task"], "Consultando Ollama...")
         self.assertNotIn("private-trace", repr(status))
 
     def test_phase5_agent_persists_and_queries_telemetry(self):
@@ -1246,13 +1524,14 @@ class TestDaikoku(unittest.TestCase):
         from io import BytesIO
         from src.dashboard_data import load_api_health
 
-        payload = b'{"status":"healthy","vector_backend":"faiss","gemini_configured":false,"mistral_configured":false}'
+        payload = b'{"status":"healthy","vector_backend":"faiss","ollama_configured":true,"ollama_model":"qwen3:4b","mistral_configured":false}'
         with mock.patch.dict(os.environ, {"DAIKOKU_API_HEALTH_URL": "http://api.test/health"}):
             with mock.patch("src.dashboard_data.urlopen", return_value=BytesIO(payload)) as request:
                 status = load_api_health()
 
         request.assert_called_once_with("http://api.test/health", timeout=1.5)
         self.assertEqual(status["status"], "healthy")
+        self.assertEqual(status["ollama_model"], "qwen3:4b")
         self.assertNotIn("api_key", status)
 
     def test_dashboard_runtime_health_returns_unavailable_for_api_errors(self):
@@ -1549,6 +1828,8 @@ class TestDaikoku(unittest.TestCase):
 
         self.assertIn("status", health)
         self.assertIn("vector_backend", health)
+        self.assertIn("ollama_configured", health)
+        self.assertEqual(health["ollama_model"], "qwen3:4b")
         self.assertIn("circuit_breaker", health)
         self.assertEqual(resilience["max_nodes"], 12)
         self.assertEqual(resilience["max_retries"], 3)
@@ -1595,6 +1876,8 @@ class TestDaikoku(unittest.TestCase):
         health_payload = health.json()
         self.assertIn("modules", health_payload)
         self.assertIn("last_task", health_payload)
+        self.assertIn("ollama_configured", health_payload)
+        self.assertEqual(health_payload["ollama_model"], "qwen3:4b")
         self.assertNotIn("trace_id", repr(health_payload))
 
         unauthorized = client.post("/answer", json={"question": "¿Qué son las redes neuronales?"})
@@ -1702,14 +1985,19 @@ class TestDaikoku(unittest.TestCase):
         root = os.path.dirname(os.path.dirname(__file__))
         script = os.path.join(root, "tools", "run_demo_presentation.py")
         guion = os.path.join(root, "docs", "markdown", "guion_presentacion_ep3.md")
+        prompt = os.path.join(root, "docs", "markdown", "prompt_maestro_presentacion_ep3.md")
         self.assertTrue(os.path.exists(script))
         self.assertTrue(os.path.exists(guion))
+        self.assertTrue(os.path.exists(prompt))
 
         with open(guion, "r", encoding="utf-8") as handle:
-            text = handle.read()
-        self.assertIn("6:30–7:00", text)
-        self.assertIn("DAIKOKU_LLM_PROVIDER=local", text)
-        self.assertIn("No mostrar", text)
+            script_text = handle.read()
+        with open(prompt, "r", encoding="utf-8") as handle:
+            prompt_text = handle.read()
+        self.assertIn("Duración objetivo:** máximo 7 minutos", script_text)
+        self.assertIn("HTTP 402", script_text)
+        self.assertIn("vuelva a cargarlo", script_text)
+        self.assertIn("No atribuyas a Ollama, Mistral o Gemini", prompt_text)
 
     def test_phase18_frontend_states_downloads_accessibility_and_security_headers(self):
         root = os.path.dirname(os.path.dirname(__file__))
@@ -1733,6 +2021,9 @@ class TestDaikoku(unittest.TestCase):
         self.assertIn("showUnavailable", javascript)
         self.assertIn('typeof window.Chart === "undefined"', javascript)
         self.assertIn("return;", javascript)
+        self.assertIn("último resultado", javascript)
+        self.assertIn("fallos de módulos registrados", javascript)
+        self.assertIn("providerComparison?.comparisons", javascript)
         self.assertIn("Content-Security-Policy", nginx)
         self.assertIn("X-Frame-Options", nginx)
 
@@ -1923,6 +2214,34 @@ class TestDaikoku(unittest.TestCase):
         if stream.status_code == 200:
             self.assertIn("text/event-stream", stream.headers.get("content-type", ""))
             self.assertIn("x-trace-id", {key.lower() for key in stream.headers.keys()})
+
+    def test_answer_api_includes_verified_sources(self):
+        from fastapi.testclient import TestClient
+        import api
+
+        payload = {
+            "answer": "Respuesta sustentada.\n\nFuentes:\n[1] [redes.pdf, pág. 4]",
+            "sources": [{
+                "source": "redes.pdf",
+                "title": "redes.pdf",
+                "chunk_id": 2,
+                "document_type": "pdf",
+                "location": {"page": 4},
+                "url": "",
+            }],
+            "trace_id": "trace-verified",
+        }
+        with mock.patch.dict(os.environ, {"DAIKOKU_API_TOKEN": ""}):
+            with mock.patch.object(api.agent, "answer_with_sources", return_value=payload):
+                response = TestClient(api.app).post(
+                    "/answer",
+                    json={"question": "¿Qué explica?", "session_id": "citation-api"},
+                    headers={"X-API-Role": "reader"},
+                )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["sources"][0]["location"], {"page": 4})
+        self.assertEqual(response.json()["trace_id"], "trace-verified")
 
     def test_phase9_reducer_continuity_and_phase10_human_approval(self):
         from src.memory_store import continuity_metrics, formal_message_reducer

@@ -12,9 +12,24 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 
+def _parse_timestamp(value: object) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed
+
+
+def _format_timestamp(value: object) -> str:
+    parsed = _parse_timestamp(value)
+    return parsed.astimezone().strftime("%Y-%m-%d %H:%M:%S %Z") if parsed else "sin fecha"
+
+
 st.set_page_config(page_title="Daikoku Observabilidad", page_icon="DA", layout="wide")
 st.title("Daikoku — Dashboard de observabilidad")
-st.caption("Métricas reproducibles de recuperación, generación, rendimiento y trazabilidad")
+st.caption("Evidencia histórica de recuperación, generación y rendimiento; estado de API en vivo.")
 
 data = load_dashboard_data()
 quality = data["quality"].get("summary", {})
@@ -23,6 +38,13 @@ telemetry = data["telemetry"]
 generation = data["generation"].get("summary", {})
 
 metrics = quality.get("metrics", {})
+st.caption(
+    "Evidencia generada: "
+    f"recuperación {_format_timestamp(quality.get('summary', {}).get('generated_at_utc'))} · "
+    f"rendimiento {_format_timestamp(performance.get('generated_at_utc'))} · "
+    f"generación {_format_timestamp(generation.get('generated_at_utc'))}. "
+    "Estos resultados no son métricas en tiempo real."
+)
 
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Precision@3", f'{metrics.get("precision_at_3", {}).get("mean", 0):.4f}')
@@ -122,19 +144,26 @@ runtime = load_api_health()
 if runtime:
     st.sidebar.metric("API", str(runtime.get("status", "desconocido")))
     st.sidebar.caption(f"Backend vectorial: {runtime.get('vector_backend', 'desconocido')}")
-    st.sidebar.caption(f"Proveedor configurado: {os.getenv('DAIKOKU_LLM_PROVIDER', 'local')}")
-    st.sidebar.caption(f"Gemini: {'clave presente' if runtime.get('gemini_configured') else 'sin clave'}")
+    st.sidebar.caption(f"Proveedor configurado: {os.getenv('DAIKOKU_LLM_PROVIDER', 'ollama')}")
+    st.sidebar.caption(
+        f"Ollama: {'URL configurada' if runtime.get('ollama_configured') else 'sin configurar'} "
+        f"· modelo {runtime.get('ollama_model', 'sin definir')}"
+    )
     st.sidebar.caption(f"Mistral: {'clave presente' if runtime.get('mistral_configured') else 'sin clave'}")
-    st.sidebar.caption("La clave presente no confirma permisos, facturación ni cuota disponibles.")
+    st.sidebar.caption("La URL de Ollama no confirma que el servicio esté en ejecución ni que el modelo exista.")
+    st.sidebar.caption("La clave Mistral presente no confirma permisos, facturación ni cuota disponibles.")
     st.sidebar.caption("Wikipedia se consulta como respaldo cuando la evidencia local no basta.")
     modules = runtime.get("modules", {})
     st.sidebar.subheader("Estado de módulos")
+    st.sidebar.caption("Cada módulo muestra su último resultado registrado, no una prueba de conectividad en vivo.")
     if modules:
         for module, detail in sorted(modules.items()):
             status = str(detail.get("status", "desconocido"))
             error = f" ({detail['error_type']})" if detail.get("error_type") else ""
             hint = f" — {detail['error_hint']}" if detail.get("error_hint") else ""
-            message = f"{module}: {status}{error}{hint}"
+            label = "Gemini (histórico)" if module == "gemini" else module
+            timestamp = _format_timestamp(detail.get("updated_at"))
+            message = f"{label}: {status}{error}{hint} · último resultado {timestamp}"
             if status == "failed":
                 st.sidebar.error(message)
             elif status in {"empty", "unconfigured"}:
@@ -145,8 +174,17 @@ if runtime:
         st.sidebar.caption("Aún no hay resultados recientes de módulos.")
     last_task = runtime.get("last_task")
     if last_task:
+        task_status = str(last_task.get("status", "desconocido"))
+        task_updated = _parse_timestamp(last_task.get("updated_at"))
+        if (
+            task_status == "in_progress"
+            and task_updated
+            and (datetime.now(timezone.utc) - task_updated.astimezone(timezone.utc)).total_seconds() > 120
+        ):
+            task_status = "sin actualización reciente"
         st.sidebar.caption(
-            f"Última tarea ({last_task.get('status', 'desconocido')}): {last_task.get('task', '')}"
+            f"Última tarea ({task_status}): {last_task.get('task', '')} · "
+            f"{_format_timestamp(last_task.get('updated_at'))}"
         )
 else:
     st.sidebar.warning("API no disponible; se muestran las métricas de evidencia guardadas.")

@@ -2,7 +2,9 @@
 
 ## Minimización de datos
 
-Daikoku procesa solo la pregunta, el contexto recuperado, el historial activo y la metadata necesaria para trazabilidad. Las claves permanecen fuera de datos persistidos y logs. Los documentos sensibles deben mantenerse fuera de corpus compartidos.
+Daikoku procesa la pregunta, el contexto recuperado, el historial activo y la metadata necesaria para trazabilidad. Las claves permanecen fuera de datos persistidos y logs. Los documentos cargados desde Gradio se guardan en índices en memoria por `session_id`, no en un índice común de usuarios; el corpus global debe contener solo material público/de ejemplo. Los índices de cargas se pierden al reiniciar el proceso y se eliminan al borrar la sesión.
+
+La API actual usa un token compartido y acepta `session_id` proporcionado por el cliente. Aunque el índice se consulta por sesión, esto no autentica al dueño de la sesión ni impide que un cliente autorizado intente usar otro identificador. No publicar como servicio multiusuario hasta añadir identidad verificada, autorización/propiedad de sesión y pruebas de acceso cruzado.
 
 ## Herramientas y efectos secundarios
 

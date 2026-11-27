@@ -54,6 +54,7 @@ class AnswerResponse(BaseModel):
     answer: str
     session_id: str
     trace_id: str | None = None
+    sources: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class SessionExportResponse(BaseModel):
@@ -69,7 +70,8 @@ class HealthResponse(BaseModel):
     status: str
     vector_backend: str
     mistral_configured: bool
-    gemini_configured: bool
+    ollama_configured: bool
+    ollama_model: str
     modules: dict[str, Any] = Field(default_factory=dict)
     last_task: dict[str, Any] | None = None
 
@@ -147,7 +149,8 @@ def health():
         status=snapshot["status"],
         vector_backend=snapshot["vector_backend"] or "none",
         mistral_configured=snapshot["mistral_configured"],
-        gemini_configured=snapshot["gemini_configured"],
+        ollama_configured=snapshot["ollama_configured"],
+        ollama_model=snapshot["ollama_model"],
         modules=snapshot.get("modules", {}),
         last_task=snapshot.get("last_task"),
     )
@@ -156,10 +159,22 @@ def health():
 @app.post("/answer", response_model=AnswerResponse)
 def answer(request: AnswerRequest, http_request: Request, _authorization: str = Depends(require_api_token), _role: str = Depends(require_role("reader"))):
     enforce_rate_limit(http_request)
-    result = agent.answer(request.question, top_k=request.top_k, session_id=request.session_id)
+    result = agent.answer_with_sources(
+        request.question,
+        top_k=request.top_k,
+        session_id=request.session_id,
+    )
     trace_events = agent.get_persistent_session_events(request.session_id)
-    trace_id = next((event.get("trace_id") for event in reversed(trace_events) if event.get("trace_id")), None)
-    return AnswerResponse(answer=result, session_id=request.session_id, trace_id=trace_id)
+    trace_id = result.get("trace_id") or next(
+        (event.get("trace_id") for event in reversed(trace_events) if event.get("trace_id")),
+        None,
+    )
+    return AnswerResponse(
+        answer=result["answer"],
+        session_id=request.session_id,
+        trace_id=trace_id,
+        sources=result["sources"],
+    )
 
 
 @app.get("/sessions")
@@ -240,13 +255,18 @@ def answer_stream(request: AnswerRequest, http_request: Request, _authorization:
             trace_id = str(getattr(http_request.state, "trace_id", "") or uuid.uuid4())
             yield f"event: trace\ndata: {json.dumps({'trace_id': trace_id})}\n\n"
             await asyncio.sleep(0)
-            answer_text = agent.answer(request.question, top_k=request.top_k, session_id=request.session_id)
+            result = agent.answer_with_sources(
+                request.question,
+                top_k=request.top_k,
+                session_id=request.session_id,
+            )
+            answer_text = result["answer"]
             words = answer_text.split()
             for index in range(0, len(words), 8):
                 chunk = " ".join(words[index:index + 8])
                 yield f"event: answer\ndata: {json.dumps({'chunk': chunk}, ensure_ascii=False)}\n\n"
                 await asyncio.sleep(0)
-            yield f"event: done\ndata: {json.dumps({'session_id': request.session_id, 'trace_id': trace_id})}\n\n"
+            yield f"event: done\ndata: {json.dumps({'session_id': request.session_id, 'trace_id': result.get('trace_id') or trace_id, 'sources': result['sources']}, ensure_ascii=False)}\n\n"
         except asyncio.CancelledError:
             agent._audit("api_answer_stream_cancelled", session_id=request.session_id, trace_id=getattr(http_request.state, "trace_id", ""))
             raise

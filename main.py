@@ -1,4 +1,5 @@
 import os
+import uuid
 
 import gradio as gr
 
@@ -7,13 +8,13 @@ from src.agente import DaikokuAgent
 agent = DaikokuAgent()
 
 
-def handle_chat(message, history, documentos, archivos, progress=gr.Progress()):
-    context = []
+def handle_chat(message, history, documentos, archivos, progress=gr.Progress(), request: gr.Request | None = None):
+    session_hash = getattr(request, "session_hash", "") if request else ""
+    session_id = f"gradio-{session_hash or uuid.uuid4().hex}"
 
     if documentos and documentos.strip():
         docs = [part.strip() for part in documentos.splitlines() if part.strip()]
-        agent.add_documents(docs)
-        context.extend(docs)
+        agent.add_documents(docs, session_id=session_id)
         progress(None, desc=f"Agregando {len(docs)} fragmento(s) de texto académico...")
 
     if archivos:
@@ -23,10 +24,9 @@ def handle_chat(message, history, documentos, archivos, progress=gr.Progress()):
             nombre = os.path.basename(os.fspath(archivo))
             progress(None, desc=f"Extrayendo texto de {nombre} ({index}/{len(archivos)})...")
             try:
-                extracted_chunks = agent.ingest_file(os.fspath(archivo))
+                extracted_chunks = agent.ingest_file(os.fspath(archivo), session_id=session_id)
             except (OSError, ValueError) as exc:
                 raise gr.Error(f"No se pudo procesar el archivo {nombre}: {exc}") from exc
-            context.extend(extracted_chunks)
             progress(
                 None,
                 desc=f"{nombre}: extraídos e indexados {len(extracted_chunks)} fragmento(s).",
@@ -35,13 +35,12 @@ def handle_chat(message, history, documentos, archivos, progress=gr.Progress()):
     if not message or not message.strip():
         return "Escribe una pregunta académica para comenzar.", None
 
-    answer = agent.answer(
+    result = agent.answer_with_sources(
         message,
-        context=context or None,
-        session_id="gradio-chat",
+        session_id=session_id,
         progress_callback=lambda description: progress(None, desc=description),
     )
-    return answer, None
+    return result["answer"], None
 
 
 def main():

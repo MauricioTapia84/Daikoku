@@ -8,7 +8,7 @@ Daikoku es un asistente académico RAG. Prioriza respuestas sustentadas por docu
 
 - `src/agente.py`: estado formal `AgentState`, LangGraph, router, herramientas, memoria y orquestación. LangGraph orquesta el flujo; MCP expone herramientas de lectura y no reemplaza al grafo.
 - `src/retrieval.py`: chunking, embeddings, FAISS/Chroma/fallback en memoria, búsqueda híbrida y métricas de recuperación.
-- `src/generacion.py`: selección de proveedor (`gemini`, `mistral` o `local`) y generación con cita. Nunca registre claves ni contenido sensible completo.
+- `src/generacion.py`: selección de proveedor (`ollama`, `mistral` o `local`) y generación con cita. Ollama es el principal; Mistral es el respaldo. Nunca registre claves ni contenido sensible completo.
 - `src/memory_store.py`: persistencia SQLite de sesiones, resúmenes y checkpoints propios del proyecto.
 - `src/telemetry.py` y `data/traces/traces.jsonl`: eventos persistidos, correlación por `session_id`/`trace_id` y redacción de secretos.
 - `src/security.py`: PII, prompt injection, sanitización, política de herramientas y validación de salida.
@@ -23,14 +23,14 @@ Daikoku es un asistente académico RAG. Prioriza respuestas sustentadas por docu
 - Mantén la evidencia local como fuente principal; el contexto externo debe ser complementario y filtrado.
 - Toda respuesta debe pasar por validación de seguridad y no ejecutar texto generado como comando.
 - Toda consulta debe mantener `session_id` y `trace_id`; registra duración, nodo, resultado y configuración sin secretos.
-- Usa fallback local ante proveedores externos no disponibles. No hagas que una API externa sea dependencia obligatoria de las pruebas.
+- Usa Ollama local como proveedor principal y fallback basado en evidencia si Ollama/Mistral no están disponibles. No hagas que un proveedor remoto sea dependencia obligatoria de las pruebas.
 - Conserva compatibilidad de Python Windows/PowerShell. Usa rutas basadas en `Path` y codificación UTF-8.
 - Para cambios Python, conserva las clases y funciones existentes; añade pruebas unitarias antes o junto con la implementación.
 - No modifiques evidencias históricas para ocultar fallos. Genera nuevas ejecuciones y conserva baseline, variación y comparación antes/después.
 
 ## Secretos y seguridad
 
-- `.env` está excluido de Git; nunca imprimas, pegues ni versionees API keys. Usa `DAIKOKU_LLM_PROVIDER`, `GOOGLE_API_KEY`, `MISTRAL_API_KEY` y `DAIKOKU_API_TOKEN` como variables de entorno.
+- `.env` está excluido de Git; nunca imprimas, pegues ni versionees API keys. Usa `DAIKOKU_LLM_PROVIDER`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_TIMEOUT_MS`, `MISTRAL_API_KEY` y `DAIKOKU_API_TOKEN` como variables de entorno.
 - Antes de cerrar trabajos de seguridad, considera expuesta cualquier clave que haya aparecido anteriormente y exige rotación/revocación externa.
 - No ejecutes pruebas ofensivas contra sistemas reales. Para Red Team/Blue Team, limita VAPT a activos locales, alcance autorizado, casos simulados y criterios de parada.
 - Las herramientas MCP son read-only por diseño. No agregues mutaciones MCP sin autorización, validación y justificación.

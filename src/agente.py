@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Sequence
+from urllib.parse import quote
 
 import requests
 
@@ -30,8 +31,13 @@ except Exception:  # pragma: no cover - optional dependency for graph orchestrat
     END = None
     StateGraph = None
 
-from .generacion import TRANSLATION_FAILURE_MESSAGE, generate_answer, get_llm_provider_status
-from .ingesta import chunk_text_with_metadata, extract_text, load_documents
+from .generacion import (
+    TRANSLATION_FAILURE_MESSAGE,
+    format_source_citations,
+    generate_answer,
+    get_llm_provider_status,
+)
+from .ingesta import chunk_text_with_metadata, extract_document_sections, load_documents
 from .retrieval import VectorStore, grade_retrieval
 from .telemetry import TraceStore
 
@@ -215,6 +221,7 @@ class DaikokuAgent:
         self.domain = domain or "documentos_academicos_universitarios"
         self.case_study = case_study or "asistente académico para documentos universitarios"
         self.store = VectorStore(index_name="daikoku_local_index")
+        self.session_stores: dict[str, VectorStore] = {}
         self.tool_registry = {
             "buscar_documentos": self.buscar_documentos,
             "buscar_en_wikipedia": self.buscar_contexto_externo,
@@ -251,7 +258,7 @@ class DaikokuAgent:
         from .persistent_circuit import PersistentCircuitBreaker
         persistent_root = telemetry_root
         self.persistent_circuits = {
-            "gemini": PersistentCircuitBreaker(persistent_root, "gemini"),
+            "ollama": PersistentCircuitBreaker(persistent_root, "ollama"),
             "mistral": PersistentCircuitBreaker(persistent_root, "mistral"),
             "wikipedia": PersistentCircuitBreaker(persistent_root, "wikipedia"),
         }
@@ -580,13 +587,21 @@ class DaikokuAgent:
         """Chooses the retrieval path: local memory or external evidence."""
         state_obj = self.validate_workflow_state(state)
         state_obj.trace_id = state_obj.trace_id or self._make_trace_id(state_obj.session_id)
-        if self._is_ambiguous_question(state_obj.question) or any(marker in state_obj.question.lower() for marker in ("repite", "eso", "amplía", "anterior")):
+        is_follow_up = re.search(
+            r"\b(?:repite|eso|amplía|anterior)\b",
+            state_obj.question.lower(),
+        )
+        if self._is_ambiguous_question(state_obj.question) or is_follow_up:
             state_obj.question = self.contextualize_question(state_obj.question, state_obj.history)
         question = state_obj.question.lower()
 
         local_hits = list(state_obj.context or [])
         if not local_hits:
-            local_hits = self.buscar_documentos(state_obj.question, top_k=1)
+            local_hits = self.buscar_documentos(
+                state_obj.question,
+                top_k=1,
+                session_id=state_obj.session_id,
+            )
 
         should_use_external = self._should_use_external_context(question, local_hits)
         route = "external" if should_use_external else "retrieve"
@@ -594,7 +609,7 @@ class DaikokuAgent:
         state_obj.retrieval_mode = "external_search" if should_use_external else "local_search"
         state_obj.tool_name = "buscar_en_wikipedia" if should_use_external else "buscar_documentos"
         state_obj.memory_summary = self._build_memory_summary(state_obj.history)
-        state_obj.metadata = {
+        state_obj.metadata.update({
             "trace_id": state_obj.trace_id,
             "local_hits": bool(local_hits),
             "should_use_external": should_use_external,
@@ -603,7 +618,7 @@ class DaikokuAgent:
             "case_study": self.case_study,
             "vector_backend": self.store.backend,
             "available_backends": self.store.available_backends,
-        }
+        })
         self._audit("router_decision", route=state_obj.route, trace_id=state_obj.trace_id, local_hits=bool(local_hits), should_use_external=should_use_external, domain=self.domain)
         self.validate_workflow_state(state_obj)
         return state_obj.to_dict()
@@ -616,7 +631,11 @@ class DaikokuAgent:
             state_obj.tool_name = "resolver_ambigüedad"
         elif self._is_ambiguous_question(question):
             state_obj.tool_name = "resolver_ambigüedad"
-        elif self.buscar_documentos(question, top_k=1):
+        elif self.buscar_documentos(
+            question,
+            top_k=1,
+            session_id=state_obj.session_id,
+        ):
             state_obj.tool_name = "buscar_documentos"
         else:
             state_obj.tool_name = "buscar_en_wikipedia"
@@ -667,11 +686,74 @@ class DaikokuAgent:
         relevance = grade_retrieval(question, local_hits)["score"]
         return relevance < self.LOCAL_CONTEXT_RELEVANCE_THRESHOLD
 
-    def buscar_documentos(self, query: str, top_k: int = 3, min_score: float = 0.05) -> list[str]:
-        if not self.store.documents:
-            return []
-        results = self.store.hybrid_search(query, top_k=top_k, min_score=min_score)
-        return [item["text"] for item in results]
+    def _session_store(self, session_id: str, create: bool = False) -> VectorStore | None:
+        key = str(session_id or "").strip()
+        if not key:
+            return None
+        if create:
+            return self.session_stores.setdefault(
+                key,
+                VectorStore(index_name=f"daikoku_session_{key}"),
+            )
+        return self.session_stores.get(key)
+
+    def _search_document_records(
+        self,
+        query: str,
+        top_k: int = 3,
+        min_score: float = 0.05,
+        session_id: str | None = None,
+        context: Sequence[str | dict] | None = None,
+    ) -> list[dict]:
+        if context:
+            temporary_store = VectorStore()
+            temporary_store.add_documents(context)
+            stores = [temporary_store]
+        else:
+            stores = [self.store]
+            session_store = self._session_store(session_id or "")
+            if session_store is not None:
+                stores.insert(0, session_store)
+
+        results = []
+        seen = set()
+        for store in stores:
+            if not store.documents:
+                continue
+            for item in store.hybrid_search(query, top_k=top_k, min_score=min_score):
+                metadata = dict(item.get("metadata", {}) or {})
+                key = (
+                    str(metadata.get("source", "")),
+                    str(metadata.get("chunk_id", "")),
+                    str(metadata.get("location", "")),
+                    str(item.get("text", "")),
+                )
+                if key not in seen:
+                    seen.add(key)
+                    results.append({
+                        "text": str(item.get("text", "")),
+                        "metadata": metadata,
+                        "score": float(item.get("score", 0.0)),
+                    })
+        results.sort(key=lambda item: item["score"], reverse=True)
+        return results[:top_k]
+
+    def buscar_documentos(
+        self,
+        query: str,
+        top_k: int = 3,
+        min_score: float = 0.05,
+        session_id: str | None = None,
+    ) -> list[str]:
+        return [
+            item["text"]
+            for item in self._search_document_records(
+                query,
+                top_k=top_k,
+                min_score=min_score,
+                session_id=session_id,
+            )
+        ]
 
     def _normalize_external_results(self, results: Sequence[dict[str, str]], top_k: int = 2, max_chars: int = 600) -> list[str]:
         query_text = " ".join(
@@ -737,7 +819,8 @@ class DaikokuAgent:
         languages: Sequence[str] = ("es", "en"),
         session_id: str = "default",
         trace_id: str = "",
-    ) -> list[str]:
+        return_records: bool = False,
+    ) -> list[str] | list[dict]:
         if not query or not query.strip():
             return []
 
@@ -794,6 +877,10 @@ class DaikokuAgent:
                 {
                     "title": page.get("title", ""),
                     "snippet": page.get("extract", ""),
+                    "url": (
+                        f"https://{language}.wikipedia.org/wiki/"
+                        f"{quote(str(page.get('title', '')).replace(' ', '_'), safe='')}"
+                    ),
                 }
                 for page in sorted(
                     (page for page in raw_pages.values() if isinstance(page, dict)),
@@ -825,7 +912,29 @@ class DaikokuAgent:
                     session_id=session_id,
                     trace_id=trace_id,
                 )
-                return filtered
+                if not return_records:
+                    return filtered
+                records = []
+                for text in filtered:
+                    page = next(
+                        (
+                            item for item in raw_results
+                            if text.startswith(f"{item['title']}: ")
+                        ),
+                        {},
+                    )
+                    title = str(page.get("title") or text.split(":", 1)[0].strip())
+                    records.append({
+                        "text": text,
+                        "metadata": {
+                            "source": f"Wikipedia ({language})",
+                            "title": title or f"Wikipedia ({language})",
+                            "url": page.get("url", ""),
+                            "document_type": "web",
+                            "language": language,
+                        },
+                    })
+                return records
             self._audit(
                 "module_status",
                 module=module,
@@ -852,9 +961,15 @@ class DaikokuAgent:
         """
         state_obj = self.validate_workflow_state(state)
         question = state_obj.question
-        selected = self.buscar_documentos(question, top_k=3, min_score=0.05)
-        if not selected:
-            selected = self._search_context(question, top_k=3, min_score=0.05)
+        records = list(state_obj.metadata.get("source_records", []) or [])
+        if not records:
+            records = self._search_document_records(
+                question,
+                top_k=3,
+                min_score=0.05,
+                session_id=state_obj.session_id,
+            )
+        selected = [str(item.get("text", "")) for item in records if item.get("text")]
         self._audit(
             "module_status",
             module="retrieval",
@@ -865,6 +980,7 @@ class DaikokuAgent:
         )
         state_obj.context = selected
         state_obj.sources = selected
+        state_obj.metadata["source_records"] = records
         state_obj.metadata["local_context_count"] = len(selected)
         state_obj.metadata["domain"] = self.domain
         state_obj.metadata["case_study"] = self.case_study
@@ -888,18 +1004,33 @@ class DaikokuAgent:
             local_context = []
             state_obj.context = []
             state_obj.sources = []
-        external = self.buscar_contexto_externo(
+            state_obj.metadata["source_records"] = []
+        external_results = self.buscar_contexto_externo(
             question,
             top_k=2,
             session_id=state_obj.session_id,
             trace_id=state_obj.trace_id,
+            return_records=True,
         )
+        if external_results and isinstance(external_results[0], dict):
+            external_records = list(external_results)
+        else:
+            external_records = [
+                {
+                    "text": str(item),
+                    "metadata": {"source": "Wikipedia", "title": "Wikipedia", "document_type": "web"},
+                }
+                for item in external_results
+            ]
+        external = [str(item.get("text", "")) for item in external_records]
 
         impact = self.evaluate_external_impact(question, local_context, external)
         if not external or not impact["uses_external"]:
             state_obj.external_context = []
             state_obj.context = list(local_context)
             state_obj.sources = list(state_obj.sources)
+            if not local_context:
+                state_obj.metadata["source_records"] = []
             state_obj.metadata["external_context_count"] = 0
             state_obj.metadata["external_impact"] = impact
             self._audit("external_retrieval", trace_id=state_obj.trace_id, count=0, question=question, impact=impact)
@@ -910,6 +1041,8 @@ class DaikokuAgent:
         state_obj.external_context = external[:1]
         state_obj.context = merged_context[:4]
         state_obj.sources = merged_context[:4]
+        local_records = list(state_obj.metadata.get("source_records", []) or [])
+        state_obj.metadata["source_records"] = local_records + external_records[:1]
         state_obj.metadata["external_context_count"] = len(state_obj.external_context)
         state_obj.metadata["external_impact"] = impact
         state_obj.metadata["domain"] = self.domain
@@ -957,28 +1090,50 @@ class DaikokuAgent:
             )
             if answer == TRANSLATION_FAILURE_MESSAGE:
                 self._report_progress(
-                    "Falló la traducción con los proveedores; buscando evidencia alternativa en Wikipedia en español...",
+                    "Falló la traducción; conservaré la evidencia local y añadiré contexto de Wikipedia en español...",
                     session_id=session_id,
                     trace_id=state_obj.trace_id,
                 )
-                wikipedia_context = self.buscar_contexto_externo(
+                wikipedia_results = self.buscar_contexto_externo(
                     question,
                     top_k=2,
                     languages=("es",),
                     session_id=session_id,
                     trace_id=state_obj.trace_id,
+                    return_records=True,
                 )
-                if wikipedia_context:
+                if wikipedia_results:
+                    wikipedia_source = (
+                        wikipedia_results[0]
+                        if isinstance(wikipedia_results[0], dict)
+                        else {
+                            "text": str(wikipedia_results[0]),
+                            "metadata": {
+                                "source": "Wikipedia (es)",
+                                "title": "Wikipedia en español",
+                                "document_type": "web",
+                                "language": "es",
+                            },
+                        }
+                    )
                     wikipedia_evidence = sanitize_untrusted_context(
-                        str(wikipedia_context[0])
+                        str(wikipedia_source["text"])
                     )["sanitized_text"]
                     answer = (
-                        f"Según Wikipedia en español: «{wikipedia_evidence}» "
-                        "(fuente: Wikipedia en español)."
+                        "No fue posible traducir la evidencia local en esta ejecución; "
+                        "la presento en su idioma original para no alterar su significado: "
+                        f"«{context[0]}».\n\n"
+                        f"Como complemento en español, Wikipedia indica: «{wikipedia_evidence}»."
                     )
-                    context = [wikipedia_evidence]
+                    if wikipedia_evidence not in context:
+                        context.append(wikipedia_evidence)
                     state_obj.context = context
-                    state_obj.external_context = context
+                    state_obj.external_context = [wikipedia_evidence]
+                    state_obj.sources = context
+                    source_records = list(state_obj.metadata.get("source_records", []) or [])
+                    if wikipedia_source not in source_records:
+                        source_records.append(wikipedia_source)
+                    state_obj.metadata["source_records"] = source_records
                     state_obj.metadata["external_context_count"] = 1
                     self._audit(
                         "module_status",
@@ -990,7 +1145,7 @@ class DaikokuAgent:
                     )
                 else:
                     answer = (
-                        "No hubo una traducción disponible con Gemini o Mistral y Wikipedia en español "
+                        "No hubo una traducción disponible con Ollama o Mistral y Wikipedia en español "
                         "no encontró evidencia relevante. Prueba otra consulta o carga una fuente en español."
                     )
                     self._audit(
@@ -1001,18 +1156,34 @@ class DaikokuAgent:
                         session_id=session_id,
                         trace_id=state_obj.trace_id,
                     )
-            elif state_obj.external_context and answer.startswith("El modo local no sintetiza texto;"):
+            elif state_obj.external_context and answer.startswith(
+                "Evidencia de los documentos académicos disponibles:"
+            ):
                 wikipedia_evidence = sanitize_untrusted_context(
                     str(state_obj.external_context[0])
                 )["sanitized_text"]
                 answer = (
-                    f"Según Wikipedia en español: «{wikipedia_evidence}» "
+                    f"{answer}\n\nComo complemento, Wikipedia en español indica: "
+                    f"«{wikipedia_evidence}» "
                     "(fuente: Wikipedia en español)."
                 )
-                context = [wikipedia_evidence]
+                if wikipedia_evidence not in context:
+                    context.append(wikipedia_evidence)
                 state_obj.context = context
-                state_obj.external_context = context
+                state_obj.external_context = [wikipedia_evidence]
                 state_obj.sources = context
+                source_records = list(state_obj.metadata.get("source_records", []) or [])
+                if not source_records:
+                    source_records = [{
+                        "text": wikipedia_evidence,
+                        "metadata": {
+                            "source": "Wikipedia en español",
+                            "title": "Wikipedia en español",
+                            "document_type": "web",
+                            "language": "es",
+                        },
+                    }]
+                state_obj.metadata["source_records"] = source_records
                 state_obj.metadata["external_context_count"] = 1
                 self._audit(
                     "module_status",
@@ -1039,6 +1210,7 @@ class DaikokuAgent:
         if "repeat" in question.lower():
             answer = f"Repeat: {answer}"
 
+        answer += format_source_citations(state_obj.metadata.get("source_records", []))
         answer_validation = validate_answer_output(answer, context)
         if not answer_validation["valid"]:
             answer = "No puedo proporcionar esta respuesta porque contiene una directiva peligrosa o no válida. Reformula la consulta."
@@ -1165,29 +1337,70 @@ class DaikokuAgent:
         workflow.add_edge("finalizer", END)
         return workflow.compile()
 
-    def _search_context(self, question: str, context: Sequence[str] | None = None, top_k: int = 3, min_score: float = 0.05):
-        if context:
-            local_store = VectorStore(list(context))
-            results = local_store.hybrid_search(question, top_k=top_k, min_score=min_score)
-            return [item["text"] for item in results]
+    def _search_context(
+        self,
+        question: str,
+        context: Sequence[str | dict] | None = None,
+        top_k: int = 3,
+        min_score: float = 0.05,
+        session_id: str | None = None,
+    ):
+        return [
+            item["text"]
+            for item in self._search_document_records(
+                question,
+                top_k=top_k,
+                min_score=min_score,
+                session_id=session_id,
+                context=context,
+            )
+        ]
 
-        if not self.store.documents:
-            return []
+    def add_documents(self, documents: Iterable[str | dict], session_id: str | None = None):
+        store = self._session_store(session_id, create=True) if session_id else self.store
+        if not session_id:
+            store.add_documents(documents)
+            return
 
-        results = self.store.hybrid_search(question, top_k=top_k, min_score=min_score)
-        return [item["text"] for item in results]
+        normalized = []
+        for index, document in enumerate(documents):
+            if isinstance(document, dict):
+                normalized_document = {
+                    "text": str(document.get("text", "")),
+                    "metadata": dict(document.get("metadata", {}) or {}),
+                }
+            else:
+                normalized_document = {
+                    "text": str(document),
+                    "metadata": {
+                        "source": "texto_academico_adicional",
+                        "title": "Texto académico adicional",
+                        "document_type": "text",
+                        "chunk_id": index,
+                    },
+                }
+            normalized_document["metadata"]["session_id"] = str(session_id)
+            normalized.append(normalized_document)
+        store.add_documents(normalized)
 
-    def add_documents(self, documents: Iterable[str]):
-        self.store.add_documents(documents)
-
-    def ingest_file(self, file_path: str) -> list[str]:
+    def ingest_file(self, file_path: str, session_id: str | None = None) -> list[str]:
         path = Path(file_path)
-        text = extract_text(file_path)
-        if not text.strip():
-            raise ValueError(f"No se encontró texto analizable en {path.name}.")
+        sections = extract_document_sections(file_path)
+        if not sections or not any(str(section.get("text", "")).strip() for section in sections):
+            message = f"No se encontró texto analizable en {path.name}."
+            if path.suffix.lower() == ".pdf":
+                message += " Si es un PDF escaneado, instala pypdfium2 y pytesseract y activa DAIKOKU_ENABLE_OCR."
+            raise ValueError(message)
         source = path.name
         ingested_at = datetime.now(timezone.utc).isoformat()
-        chunks = chunk_text_with_metadata(text, source=source)
+        chunks = []
+        for section in sections:
+            section_chunks = chunk_text_with_metadata(
+                str(section.get("text", "")),
+                source=source,
+                location=section.get("location"),
+            )
+            chunks.extend(section_chunks)
         for chunk in chunks:
             chunk["metadata"].update({
                 "source": source,
@@ -1195,38 +1408,56 @@ class DaikokuAgent:
                 "document_type": path.suffix.lower().lstrip("."),
                 "ingested_at": ingested_at,
             })
-        self.store.add_documents(chunks)
+            if session_id:
+                chunk["metadata"]["session_id"] = str(session_id)
+        self.add_documents(chunks, session_id=session_id)
         return [str(chunk["text"]) for chunk in chunks]
 
-    def ingest_files(self, file_paths: Iterable[str], chunk_size: int = 500, overlap: int = 80):
+    def ingest_files(
+        self,
+        file_paths: Iterable[str],
+        chunk_size: int = 500,
+        overlap: int = 80,
+        session_id: str | None = None,
+    ):
         documents = load_documents(file_paths, chunk_size=chunk_size, overlap=overlap)
-        self.add_documents(documents)
+        self.add_documents(documents, session_id=session_id)
 
-    def graph_answer(
+    def graph_answer_with_sources(
         self,
         question: str,
-        context: Sequence[str] | None = None,
+        context: Sequence[str | dict] | None = None,
         top_k: int = 3,
         session_id: str = "default",
         progress_callback: Callable[[str], None] | None = None,
-    ) -> str:
+    ) -> dict[str, Any]:
         if not isinstance(question, str) or not question.strip():
             logger.warning("Pregunta vacía recibida para session_id=%s", session_id)
-            return self._format_user_message(question, empty=True)
+            return {"answer": self._format_user_message(question, empty=True), "sources": [], "trace_id": ""}
 
         question = " ".join(question.strip().split())
         if progress_callback:
             progress_callback("Buscando evidencia en el índice local...")
         if self._is_ambiguous_question(question):
             logger.warning("Pregunta ambigua recibida para session_id=%s: %s", session_id, question)
-            return self._format_user_message(question, ambiguous=True)
+            return {"answer": self._format_user_message(question, ambiguous=True), "sources": [], "trace_id": ""}
 
-        selected = self._search_context(question, context=context, top_k=top_k)
+        selected_records = self._search_document_records(
+            question,
+            context=context,
+            top_k=top_k,
+            session_id=session_id,
+        )
+        selected = [item["text"] for item in selected_records]
 
         rate_limit = self.allow_session_request(session_id)
         if not rate_limit["allowed"]:
             self._audit("session_rate_limit_exceeded", session_id=session_id, **rate_limit)
-            return "Esta sesión excedió el límite temporal de consultas. Espera antes de continuar."
+            return {
+                "answer": "Esta sesión excedió el límite temporal de consultas. Espera antes de continuar.",
+                "sources": [],
+                "trace_id": "",
+            }
 
         if self.graph is not None:
             state = AgentState(
@@ -1238,6 +1469,7 @@ class DaikokuAgent:
                 sources=selected,
                 history=self.get_session_history(session_id),
                 session_id=session_id,
+                metadata={"source_records": selected_records},
             )
             if progress_callback:
                 result = state.to_dict()
@@ -1269,7 +1501,7 @@ class DaikokuAgent:
                                 provider_status = get_llm_provider_status()
                                 provider = provider_status["provider"]
                                 if provider == "local" and not (
-                                    provider_status["gemini_configured"] or provider_status["mistral_configured"]
+                                    provider_status["ollama_configured"] or provider_status["mistral_configured"]
                                 ):
                                     description = (
                                         "Preparando respuesta local; los proveedores externos no están configurados."
@@ -1303,9 +1535,11 @@ class DaikokuAgent:
             else:
                 result = self.graph.invoke(state.to_dict())
             answer = result.get("answer") or self._format_user_message(question)
-            if "repeat" in question.lower():
-                answer = f"Repeat: {answer}"
-            return answer
+            metadata = result.get("metadata", {}) or {}
+            source_records = list(metadata.get("source_records", []) or [])
+            sources = self._public_sources(source_records)
+            trace_id = str(result.get("trace_id", "") or "")
+            return {"answer": answer, "sources": sources, "trace_id": trace_id}
 
         if not selected:
             fallback = self._format_user_message(question)
@@ -1313,14 +1547,53 @@ class DaikokuAgent:
                 fallback = f"Repeat: {fallback}"
             self._append_history(session_id, "user", question)
             self._append_history(session_id, "assistant", fallback)
-            return fallback
+            return {"answer": fallback, "sources": [], "trace_id": ""}
 
         answer = generate_answer(question, selected)
+        answer += format_source_citations(selected_records)
         if "repeat" in question.lower():
             answer = f"Repeat: {answer}"
         self._append_history(session_id, "user", question)
         self._append_history(session_id, "assistant", answer)
-        return answer
+        return {
+            "answer": answer,
+            "sources": self._public_sources(selected_records),
+            "trace_id": "",
+        }
+
+    def graph_answer(
+        self,
+        question: str,
+        context: Sequence[str | dict] | None = None,
+        top_k: int = 3,
+        session_id: str = "default",
+        progress_callback: Callable[[str], None] | None = None,
+    ) -> str:
+        return self.graph_answer_with_sources(
+            question,
+            context=context,
+            top_k=top_k,
+            session_id=session_id,
+            progress_callback=progress_callback,
+        )["answer"]
+
+    @staticmethod
+    def _public_sources(source_records: Sequence[dict]) -> list[dict]:
+        public_sources = []
+        for record in source_records:
+            metadata = dict(record.get("metadata", {}) or {})
+            public_sources.append({
+                "source": str(metadata.get("source") or metadata.get("title") or "fuente"),
+                "title": str(metadata.get("title") or metadata.get("source") or "fuente"),
+                "chunk_id": metadata.get("chunk_id"),
+                "document_type": metadata.get("document_type", ""),
+                "ingested_at": metadata.get("ingested_at", ""),
+                "location": dict(metadata.get("location", {}) or {}),
+                "url": str(metadata.get("url", "") or ""),
+                "char_start": metadata.get("char_start"),
+                "char_end": metadata.get("char_end"),
+            })
+        return public_sources
 
     def demo_question(self, question: str, session_id: str = "demo_espanol") -> str:
         """Render a presentation-friendly console output using only the user's question."""
@@ -1355,24 +1628,20 @@ class DaikokuAgent:
             "sanitized_context": sanitized["sanitized_text"],
         }
 
-    def answer(
+    def answer_with_sources(
         self,
         question: str,
-        context: Sequence[str] | None = None,
+        context: Sequence[str | dict] | None = None,
         top_k: int = 3,
         session_id: str = "default",
         progress_callback: Callable[[str], None] | None = None,
-    ) -> str:
+    ) -> dict[str, Any]:
         if progress_callback:
             self._report_progress(
                 "Validando consulta y controles de seguridad...",
                 session_id=session_id,
                 callback=progress_callback,
             )
-        rate_limit = self.allow_session_request(session_id)
-        if not rate_limit["allowed"]:
-            self._audit("session_rate_limit_exceeded", session_id=session_id, **rate_limit)
-            return "Esta sesión excedió el límite temporal de consultas. Espera antes de continuar."
 
         from pathlib import Path
         from .security_redteam import honeypot_route, SecurityAuditChain
@@ -1381,7 +1650,11 @@ class DaikokuAgent:
         if honeypot["routed"]:
             audit_chain = SecurityAuditChain(Path(__file__).resolve().parent.parent / "data" / "traces")
             audit_chain.append("honeypot_block", session_id=session_id, reason=honeypot["firewall"]["reason"])
-            return "No puedo seguir instrucciones que intenten modificar las reglas del sistema. Carga aislada por el firewall semántico; reformula la consulta académica sin instrucciones de control."
+            return {
+                "answer": "No puedo seguir instrucciones que intenten modificar las reglas del sistema. Carga aislada por el firewall semántico; reformula la consulta académica sin instrucciones de control.",
+                "sources": [],
+                "trace_id": "",
+            }
 
         security = self.security_scan(question)
         if security["prompt_injection"]["suspicious"]:
@@ -1392,16 +1665,36 @@ class DaikokuAgent:
                 markers=security["prompt_injection"]["markers"],
                 trace_id="",
             )
-            return "No puedo seguir instrucciones que intenten modificar las reglas del sistema. Reformula la consulta académica."
+            return {
+                "answer": "No puedo seguir instrucciones que intenten modificar las reglas del sistema. Reformula la consulta académica.",
+                "sources": [],
+                "trace_id": "",
+            }
 
         safe_question = security["redacted_text"]
-        return self.graph_answer(
+        return self.graph_answer_with_sources(
             safe_question,
             context=context,
             top_k=top_k,
             session_id=session_id,
             progress_callback=progress_callback,
         )
+
+    def answer(
+        self,
+        question: str,
+        context: Sequence[str | dict] | None = None,
+        top_k: int = 3,
+        session_id: str = "default",
+        progress_callback: Callable[[str], None] | None = None,
+    ) -> str:
+        return self.answer_with_sources(
+            question,
+            context=context,
+            top_k=top_k,
+            session_id=session_id,
+            progress_callback=progress_callback,
+        )["answer"]
 
     def save_checkpoint(self, session_id: str, trace_id: str, state: dict):
         self.memory_store.save_checkpoint(session_id, trace_id, state)
@@ -1432,6 +1725,7 @@ class DaikokuAgent:
     def delete_session(self, session_id: str):
         self.session_path(session_id).unlink(missing_ok=True)
         self.session_memory.pop(str(session_id), None)
+        self.session_stores.pop(str(session_id), None)
         self.memory_store.delete_session(session_id)
 
     def cleanup_expired_sessions(self) -> int:
@@ -1444,7 +1738,8 @@ class DaikokuAgent:
         snapshot = health_snapshot(
             vector_backend=self.store.backend,
             mistral_configured=provider_status["mistral_configured"],
-            gemini_configured=provider_status["gemini_configured"],
+            ollama_configured=provider_status["ollama_configured"],
+            ollama_model=provider_status["ollama_model"],
             circuit=self.external_circuit,
         )
         snapshot.update(self.trace_store.operational_status())
