@@ -86,6 +86,10 @@ def get_model():
     return _MODEL
 
 
+def semantic_model_loaded() -> bool:
+    return _MODEL is not None
+
+
 def embed_text(text: str):
     if isinstance(text, (list, tuple)):
         return [embed_text(item) for item in text]

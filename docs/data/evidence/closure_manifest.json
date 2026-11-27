@@ -239,9 +239,9 @@
     "env_ignored": true
   },
   "documentation": {
-    "checklist": "docs/checklist_evaluacion_progreso.md",
-    "final_report": "docs/informe_tecnico_final.md",
-    "presentation_script": "docs/guion_presentacion_ep3.md"
+    "checklist": "docs/markdown/checklist_evaluacion_progreso.md",
+    "final_report": "docs/markdown/informe_tecnico_final.md",
+    "presentation_script": "docs/markdown/guion_presentacion_ep3.md"
   },
   "evidence_sha256": {
     "benchmark_manifest.json": "e09d125b4b9739dcaf5af5a78819207935793e6baa4a19119ae38cacac255483",

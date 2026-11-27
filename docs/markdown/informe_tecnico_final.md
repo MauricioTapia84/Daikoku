@@ -38,11 +38,11 @@ El objetivo fue construir un asistente universitario que: ingiera documentos, re
 - `mcp_server.py`: herramientas locales MCP read-only.
 - `dashboard.py` y `web/`: observabilidad Streamlit y HTML.
 
-Diagramas disponibles en `docs/diagrama_arquitectura.png`, `docs/diagrama_flujo_rag.png` y `docs/Diagrama de exportación.png`.
+Diagramas disponibles en `docs/images/diagrama_arquitectura.png`, `docs/images/diagrama_flujo_rag.png` y `docs/images/Diagrama de exportación.png`.
 
 ## 4. Corpus, embeddings y chunking
 
-El corpus de evaluación contiene 8 fragmentos y 10 consultas categorizadas en factual, arquitectura, memoria, observabilidad, vaga y sin evidencia. El ground-truth está congelado en `docs/evaluation_dataset.json` y usa la unidad chunk/source/chunk_id con grados relevantes y parciales.
+El corpus de evaluación contiene 8 fragmentos y 10 consultas categorizadas en factual, arquitectura, memoria, observabilidad, vaga y sin evidencia. El ground-truth está congelado en `docs/data/evaluation_dataset.json` y usa la unidad chunk/source/chunk_id con grados relevantes y parciales.
 
 Las variantes de chunking evaluadas fueron:
 
@@ -56,7 +56,7 @@ La variante 180/20 fue la mejor, pero estos resultados son específicos del corp
 
 ## 5. Método experimental reproducible
 
-Los ejecutores están en `tools/run_phase*.py`. Generan JSON/CSV en `docs/evidence/`. El corpus y ground-truth se mantienen separados del resultado, y `tools/export_benchmark_manifest.py` exporta commit, runtime, dependencias, backend y hashes de artefactos sin incluir secretos.
+Los ejecutores están en `tools/run_phase*.py`. Generan JSON/CSV en `docs/data/evidence/`. El corpus y ground-truth se mantienen separados del resultado, y `tools/export_benchmark_manifest.py` exporta commit, runtime, dependencias, backend y hashes de artefactos sin incluir secretos.
 
 El benchmark final debe interpretarse junto con:
 
@@ -93,7 +93,7 @@ La mejora demuestra mayor recall y ranking, pero el aumento de contextos parcial
 
 ### 6.2 Generación
 
-La evidencia de generación registró cobertura media 0.683333, soporte medio 0.293323, 9 citas agregadas y cero respuestas evasivas en la ejecución inicial. Las métricas léxicas no prueban comprensión ni causalidad. El protocolo humano está documentado en `docs/evaluacion_humana_y_limites_metricas.md`.
+La evidencia de generación registró cobertura media 0.683333, soporte medio 0.293323, 9 citas agregadas y cero respuestas evasivas en la ejecución inicial. Las métricas léxicas no prueban comprensión ni causalidad. El protocolo humano está documentado en `docs/markdown/evaluacion_humana_y_limites_metricas.md`.
 
 ## 7. Backend y proveedores
 
@@ -238,25 +238,25 @@ El entregable es funcional y verificable para EP3, pero no debe presentarse como
 
 ## 19. Anexos
 
-- Dataset: `docs/evaluation_dataset.json`.
-- Benchmark: `docs/evidence/phase1_baseline.*`, `phase2_metrics.*`, `phase8_chunk_benchmark.*`.
+- Dataset: `docs/data/evaluation_dataset.json`.
+- Benchmark: `docs/data/evidence/phase1_baseline.*`, `phase2_metrics.*`, `phase8_chunk_benchmark.*`.
 - Generación y rendimiento: `phase3_generation.*`, `phase4_performance.*`.
 - Observabilidad y memoria: `phase5_telemetry.*`, `phase9_memory.*`.
 - Anomalías: `phase7_anomalies.*`.
 - Seguridad y resiliencia: `phase10_security.*`, `phase11_resilience.*`, `phase14_red_blue.*`.
-- Manifiesto: `docs/evidence/benchmark_manifest.json`.
-- Diagramas: `docs/diagrama_arquitectura.png`, `docs/diagrama_flujo_rag.png`, `docs/Diagrama de exportación.png`.
-- Dashboard y evidencia visual: `dashboard.py`, `src/dashboard_data.py`, `docs/tests_exitosos.png`, `docs/Proceso_de_Análisis.mp4` y `docs/Video Project.mp4`.
+- Manifiesto: `docs/data/evidence/benchmark_manifest.json`.
+- Diagramas: `docs/images/diagrama_arquitectura.png`, `docs/images/diagrama_flujo_rag.png`, `docs/images/Diagrama de exportación.png`.
+- Dashboard y evidencia visual: `dashboard.py`, `src/dashboard_data.py`, `docs/images/tests_exitosos.png`, `docs/videos/Proceso_de_Análisis.mp4` y `docs/videos/Video Project.mp4`.
 
 Anexos verificables:
 
-- [x] `docs/evidence/phase1_baseline.json` y `.csv`
-- [x] `docs/evidence/phase2_metrics.json` y `.csv`
-- [x] `docs/evidence/phase8_chunk_benchmark.json` y `.csv`
-- [x] `docs/evidence/benchmark_manifest.json`
-- [x] `docs/diagrama_arquitectura.png`
-- [x] `docs/diagrama_flujo_rag.png`
-- [x] `docs/Diagrama de exportación.png`
-- [x] `docs/tests_exitosos.png`
+- [x] `docs/data/evidence/phase1_baseline.json` y `.csv`
+- [x] `docs/data/evidence/phase2_metrics.json` y `.csv`
+- [x] `docs/data/evidence/phase8_chunk_benchmark.json` y `.csv`
+- [x] `docs/data/evidence/benchmark_manifest.json`
+- [x] `docs/images/diagrama_arquitectura.png`
+- [x] `docs/images/diagrama_flujo_rag.png`
+- [x] `docs/images/Diagrama de exportación.png`
+- [x] `docs/images/tests_exitosos.png`
 - [x] `dashboard.py` y `src/dashboard_data.py`
-- [x] `docs/Proceso_de_Análisis.mp4` y `docs/Video Project.mp4`
+- [x] `docs/videos/Proceso_de_Análisis.mp4` y `docs/videos/Video Project.mp4`

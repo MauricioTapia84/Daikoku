@@ -33,11 +33,11 @@ Las casillas marcadas con `[ ]` son trabajo pendiente real. Las casillas `[x]` r
 
 ### Evidencia creada en esta fase
 
-- Dataset fijo: `docs/evaluation_dataset.json`
+- Dataset fijo: `docs/data/evaluation_dataset.json`
 - Ejecutor reproducible: `tools/run_phase1_baseline.py`
-- Evidencia JSON: `docs/evidence/phase1_baseline.json`
-- Evidencia CSV: `docs/evidence/phase1_baseline.csv`
-- Manifiesto: `tools/export_benchmark_manifest.py` y `docs/evidence/benchmark_manifest.json`
+- Evidencia JSON: `docs/data/evidence/phase1_baseline.json`
+- Evidencia CSV: `docs/data/evidence/phase1_baseline.csv`
+- Manifiesto: `tools/export_benchmark_manifest.py` y `docs/data/evidence/benchmark_manifest.json`
 
 ## 2. Métricas de recuperación y precisión
 
@@ -107,8 +107,8 @@ Las casillas marcadas con `[ ]` son trabajo pendiente real. Las casillas `[x]` r
 - Implementación: `src/telemetry.py`
 - Integración: `DaikokuAgent.get_trace`, `get_persistent_session_events` y `get_persistent_telemetry_summary`
 - Persistencia: `data/traces/traces.jsonl`
-- Evidencia JSON: `docs/evidence/phase5_telemetry.json`
-- Evidencia CSV: `docs/evidence/phase5_telemetry.csv`
+- Evidencia JSON: `docs/data/evidence/phase5_telemetry.json`
+- Evidencia CSV: `docs/data/evidence/phase5_telemetry.csv`
 - Sesión real de prueba: 9 eventos persistidos y 1 traza completa.
 - La traza contiene router, tool, retrieval, memoria, observabilidad, finalizer y node_latency.
 - Secretos con nombres como `api_key`, `token`, `secret` o `password` se reemplazan por `[REDACTED]`.
@@ -160,8 +160,8 @@ Las casillas marcadas con `[ ]` son trabajo pendiente real. Las casillas `[x]` r
 
 - Detector: `src/anomaly.py`
 - Ejecutor: `tools/run_phase7_evaluation.py`
-- Evidencia JSON: `docs/evidence/phase7_anomalies.json`
-- Evidencia CSV: `docs/evidence/phase7_anomalies.csv`
+- Evidencia JSON: `docs/data/evidence/phase7_anomalies.json`
+- Evidencia CSV: `docs/data/evidence/phase7_anomalies.csv`
 - Hallazgos actuales después de búsqueda híbrida:
   - crítica: finalizer como nodo más lento, media `1161.843967 ms`;
   - alta: 5 fallos de recuperación restantes;
@@ -239,8 +239,8 @@ Las anomalías son hallazgos reproducibles sobre el conjunto actual. No reemplaz
 - Implementación: `src/security.py`
 - Integración: sanitización en entrada, contexto y finalizer
 - Ejecutor: `tools/run_phase10_evaluation.py`
-- Evidencia JSON: `docs/evidence/phase10_security.json`
-- Evidencia CSV: `docs/evidence/phase10_security.csv`
+- Evidencia JSON: `docs/data/evidence/phase10_security.json`
+- Evidencia CSV: `docs/data/evidence/phase10_security.csv`
 - Casos probados: 3; PII detectado en 1; inyección detectada en 1; salida peligrosa detectada en 2.
 - Acciones externas ejecutadas: 0.
 - Herramienta de lectura permitida; mutación sin rol autorizado denegada.
@@ -253,8 +253,8 @@ Los controles implementados son preventivos y locales. No sustituyen pentesting,
 - Time Travel: `get_checkpoint()` y `restore_checkpoint()` por checkpoint_id en `src/memory_store.py`.
 - Cifrado en reposo: `src/at_rest_encryption.py` con Fernet cuando `DAIKOKU_MEMORY_ENCRYPTION_KEY` está configurado.
 - Self-RAG limitado: `DaikokuAgent.limited_self_rag()` con máximo 3 reintentos y parada por evidencia/límite.
-- Supply chain: `tools/run_supply_chain_audit.py` y `docs/evidence/supply_chain_audit.json`; requiere CVE/pip audit externo para producción.
-- Rotación Gemini: procedimiento formal en `docs/rotacion_claves.md`; la revocación real exige acción en Google y queda pendiente externo.
+- Supply chain: `tools/run_supply_chain_audit.py` y `docs/data/evidence/supply_chain_audit.json`; requiere CVE/pip audit externo para producción.
+- Rotación Gemini: procedimiento formal en `docs/markdown/rotacion_claves.md`; la revocación real exige acción en Google y queda pendiente externo.
 
 ## 11. Resiliencia y control de ejecución
 
@@ -279,8 +279,8 @@ Los controles implementados son preventivos y locales. No sustituyen pentesting,
 - Implementación: `src/resilience.py`
 - Integración: health y circuit breaker en `DaikokuAgent`
 - Ejecutor: `tools/run_phase11_evaluation.py`
-- Evidencia JSON: `docs/evidence/phase11_resilience.json`
-- Evidencia CSV: `docs/evidence/phase11_resilience.csv`
+- Evidencia JSON: `docs/data/evidence/phase11_resilience.json`
+- Evidencia CSV: `docs/data/evidence/phase11_resilience.csv`
 - Retry verificó éxito después de 3 intentos simulados.
 - Circuit breaker abrió correctamente después de una falla temporal.
 - Límites verificados: 12 nodos y 3 reintentos.
@@ -401,7 +401,7 @@ MCP no delega razonamiento a herramientas externas; LangGraph sigue siendo el or
 
 - Implementación defensiva: `src/security_redteam.py`.
 - Ejecutor controlado: `tools/run_phase14_red_blue.py`.
-- Evidencia reproducible: `docs/evidence/phase14_red_blue.json` y `.csv`.
+- Evidencia reproducible: `docs/data/evidence/phase14_red_blue.json` y `.csv`.
 - Casos simulados: 4; bloqueados: 3; efectos secundarios reales: 0.
 - Verificación HMAC: cadena append-only válida sin registros adulterados.
 - Suite actual: 67 pruebas, resultado `OK`.
@@ -434,15 +434,15 @@ MCP no delega razonamiento a herramientas externas; LangGraph sigue siendo el or
 
 ### Evidencia de la sección 15 — 2026-11-24
 
-- Informe final actualizado: `docs/informe_tecnico_final.md`.
-- Corpus y ground-truth: `docs/evaluation_dataset.json`.
-- Benchmark: `docs/evidence/phase1_baseline.json`, `docs/evidence/phase2_metrics.json`, `docs/evidence/phase8_chunk_benchmark.json`.
-- Rendimiento y trazabilidad: `docs/evidence/phase4_performance.json`, `docs/evidence/phase5_telemetry.json`.
-- Seguridad y resiliencia: `docs/evidence/phase10_security.json`, `docs/evidence/phase11_resilience.json`, `docs/evidence/phase14_red_blue.json`.
-- Anomalías y memoria: `docs/evidence/phase7_anomalies.json`, `docs/evidence/phase9_memory.json`.
-- Manifiesto: `docs/evidence/benchmark_manifest.json`.
-- Diagramas: `docs/diagrama_arquitectura.png`, `docs/diagrama_flujo_rag.png`, `docs/Diagrama de exportación.png`.
-- Evidencia visual: `docs/tests_exitosos.png`, `dashboard.py`, `src/dashboard_data.py` y dashboards web/Streamlit.
+- Informe final actualizado: `docs/markdown/informe_tecnico_final.md`.
+- Corpus y ground-truth: `docs/data/evaluation_dataset.json`.
+- Benchmark: `docs/data/evidence/phase1_baseline.json`, `docs/data/evidence/phase2_metrics.json`, `docs/data/evidence/phase8_chunk_benchmark.json`.
+- Rendimiento y trazabilidad: `docs/data/evidence/phase4_performance.json`, `docs/data/evidence/phase5_telemetry.json`.
+- Seguridad y resiliencia: `docs/data/evidence/phase10_security.json`, `docs/data/evidence/phase11_resilience.json`, `docs/data/evidence/phase14_red_blue.json`.
+- Anomalías y memoria: `docs/data/evidence/phase7_anomalies.json`, `docs/data/evidence/phase9_memory.json`.
+- Manifiesto: `docs/data/evidence/benchmark_manifest.json`.
+- Diagramas: `docs/images/diagrama_arquitectura.png`, `docs/images/diagrama_flujo_rag.png`, `docs/images/Diagrama de exportación.png`.
+- Evidencia visual: `docs/images/tests_exitosos.png`, `dashboard.py`, `src/dashboard_data.py` y dashboards web/Streamlit.
 - Suite actual: 67 pruebas con resultado `OK`.
 
 ## 16. Presentación EP3
@@ -465,13 +465,13 @@ MCP no delega razonamiento a herramientas externas; LangGraph sigue siendo el or
 
 ### Evidencia de la sección 16 — 2026-11-24
 
-- Guion cronometrado de 6:30–7:00: `docs/guion_presentacion_ep3.md`.
+- Guion cronometrado de 6:30–7:00: `docs/markdown/guion_presentacion_ep3.md`.
 - Demo local reproducible: `tools/run_demo_presentation.py`.
-- Evidencia de demo sin secretos: `docs/evidence/demo_ep3.json`.
+- Evidencia de demo sin secretos: `docs/data/evidence/demo_ep3.json`.
 - Demo validada: proveedor `local`, sesión `demo_ep3`, 9 eventos y trace_id persistido.
 - Benchmark visible: Recall@3 0.15→0.65, MRR 0.15→0.583333 y nDCG@3 0.163093→0.602130.
 - Anomalía visible: finalizer medio 1161.843967 ms y p95 end-to-end 1292.3121 ms.
-- Arquitectura: `docs/diagrama_arquitectura.png` y `docs/diagrama_flujo_rag.png`.
+- Arquitectura: `docs/images/diagrama_arquitectura.png` y `docs/images/diagrama_flujo_rag.png`.
 - Dashboard: `dashboard.py`, `src/dashboard_data.py`, Streamlit y HTML/nginx.
 - Suite actual: 68 pruebas, resultado `OK`.
 - Pendiente físico: grabar/exportar el video final y registrar integrantes institucionales.
@@ -532,9 +532,9 @@ MCP no delega razonamiento a herramientas externas; LangGraph sigue siendo el or
 - Docker Desktop/Linux engine activo: versión Docker Engine 29.9.3.
 - Build final ejecutado con las cinco imágenes (`agent`, `api`, `dashboard`, `mcp`, `web`) en el resultado del último rebuild.
 - `docker compose up -d --force-recreate` dejó los cinco contenedores iniciados; los cuatro servicios HTTP quedaron `healthy` o equivalentes y el MCP quedó ejecutándose.
-- Validación HTTP final: 7860, 8000, 8501 y 8080 respondieron con `200` según `docs/evidence/capturas/docker_http_evidence.json`.
-- Capturas finales guardadas en `docs/evidence/capturas/`: Gradio, Swagger, Streamlit, dashboard desktop/móvil y CDN bloqueado.
-- Evidencia Playwright/viewport: `docs/evidence/capturas/ui_evidence.json`; el fallback sin CDN tuvo `fallback_visible=true`.
+- Validación HTTP final: 7860, 8000, 8501 y 8080 respondieron con `200` según `docs/data/evidence/captures/docker_http_evidence.json`.
+- Capturas finales guardadas en `docs/images/captures/`: Gradio, Swagger, Streamlit, dashboard desktop/móvil y CDN bloqueado.
+- Evidencia Playwright/viewport: `docs/data/evidence/captures/ui_evidence.json`; el fallback sin CDN tuvo `fallback_visible=true`.
 - Scripts reproducibles agregados: `tools/run_docker_http_evidence.py` y `tools/capture_ui_evidence.py`.
 - Pendientes explícitos: reconstrucción desde máquina limpia (18.15), persistencia formal tras recreación (18.16) y limpieza controlada sin pérdida (18.17).
 
@@ -589,12 +589,12 @@ MCP no delega razonamiento a herramientas externas; LangGraph sigue siendo el or
 ## Evidencia actualizada 2026-11-24
 
 - Suite principal: 63 pruebas ejecutadas, resultado `OK` con el entorno virtual de la versión Python 3.12.10.
-- Manifest de benchmark generado en `docs/evidence/benchmark_manifest.json`, sin incluir secretos.
+- Manifest de benchmark generado en `docs/data/evidence/benchmark_manifest.json`, sin incluir secretos.
 - Docker Compose validado con `docker compose config --quiet` después de agregar health checks y restart policies.
 - Se registran proveedor seleccionado, chunks enviados, caracteres aproximados de prompt/contexto y longitud de respuesta en metadata y trazas finales.
 - MCP vuelve a ser importable en el entorno virtual y sus dos pruebas read-only pasan.
 - SQLite se cerró explícitamente en todas las operaciones y los checkpoints se verificaron por pruebas.
-- Se documentaron límites de métricas automáticas y protocolo de evaluación humana en `docs/evaluacion_humana_y_limites_metricas.md`.
+- Se documentaron límites de métricas automáticas y protocolo de evaluación humana en `docs/markdown/evaluacion_humana_y_limites_metricas.md`.
 - Pendiente físico: rotación de claves expuestas, prueba HTTP real de los cuatro servicios, capturas finales y validación de persistencia Docker.
 
 ### Evidencia Punto 12 — 2026-11-24
@@ -630,14 +630,14 @@ MCP no delega razonamiento a herramientas externas; LangGraph sigue siendo el or
 ### Evidencia de la sección 17 — 2026-11-24
 
 - Suite principal: 68 pruebas ejecutadas, resultado `OK`.
-- Benchmark base regenerado: `docs/evidence/phase1_baseline.json` y `.csv`.
-- Métricas híbridas regeneradas: `docs/evidence/phase2_metrics.json` y `.csv`.
+- Benchmark base regenerado: `docs/data/evidence/phase1_baseline.json` y `.csv`.
+- Métricas híbridas regeneradas: `docs/data/evidence/phase2_metrics.json` y `.csv`.
 - Mejora cuantificada: Recall@3 0.15→0.65; MRR 0.15→0.583333; nDCG@3 0.163093→0.602130.
 - Docker Compose validado con `docker compose config --quiet`.
-- Manifiestos: `docs/evidence/benchmark_manifest.json` y `docs/evidence/closure_manifest.json`.
+- Manifiestos: `docs/data/evidence/benchmark_manifest.json` y `docs/data/evidence/closure_manifest.json`.
 - `.env` está excluido mediante `.gitignore` y no se incluye en los manifiestos.
-- Informe final sincronizado: `docs/informe_tecnico_final.md`.
-- Checklist sincronizada: `docs/checklist_evaluacion_progreso.md`.
+- Informe final sincronizado: `docs/markdown/informe_tecnico_final.md`.
+- Checklist sincronizada: `docs/markdown/checklist_evaluacion_progreso.md`.
 - Diagramas existentes: arquitectura, flujo RAG y diagrama de exportación.
 - Pendientes externos/físicos: capturas finales del dashboard, rotación externa de claves, video final, firma interna y validación HTTP real de todos los puertos.
 
@@ -646,6 +646,6 @@ MCP no delega razonamiento a herramientas externas; LangGraph sigue siendo el or
 - Suite principal actual: 80 pruebas ejecutadas, resultado `OK`.
 - Docker rebuild final: cinco servicios activos y saludables.
 - HTTP local: puertos 7860, 8000, 8501 y 8080 verificados.
-- Capturas: `docs/evidence/capturas/`.
+- Capturas: `docs/images/captures/`.
 - Persistencia SQLite corrupta: cuarentena y recreación cubiertas por prueba unitaria.
 - Mutaciones administrativas: requieren aprobación explícita mediante `X-Human-Approval: approved`.

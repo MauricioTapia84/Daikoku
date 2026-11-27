@@ -78,6 +78,26 @@ Se espera que:
 - el top result tenga un score razonable y consistente
 - el índice local mantenga metadata útil para cada fragmento
 
+## Evaluación con ground truth
+
+`tools/run_phase2_evaluation.py` compara los fragmentos recuperados con `docs/data/evaluation_dataset.json`.
+La búsqueda híbrida combina coincidencia léxica y similitud semántica, normaliza términos frecuentes en
+español y no agrega puntaje solo por tener metadata de fuente. Cuando no está activo el modelo semántico
+multilingüe, un candidato necesita coincidencia léxica para evitar falsos positivos del embedding local
+basado en conceptos.
+
+La clasificación de errores usa los fragmentos relevantes esperados, no `precision@3`:
+
+- `retrieval_miss`: no se recuperó ningún fragmento esperado.
+- `partial_context`: se recuperó solo parte de la evidencia esperada.
+- `unjudged_context`: se recuperó toda la evidencia esperada junto con fragmentos que el dataset no califica.
+- `no_evidence`: la consulta no tiene evidencia esperada y no produjo resultados.
+- `false_positive_context`: la consulta no tiene evidencia esperada, pero sí produjo resultados.
+- `none`: se recuperó toda la evidencia esperada.
+
+Así, recuperar toda la evidencia disponible no se clasifica como contexto parcial solo porque el ranking
+devuelva menos de tres fragmentos relevantes.
+
 ## Uso desde código
 
 ```python

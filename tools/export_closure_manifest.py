@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EVIDENCE_DIR = ROOT / "docs" / "evidence"
+EVIDENCE_DIR = ROOT / "docs" / "data" / "evidence"
 sys.path.insert(0, str(ROOT))
 
 
@@ -75,9 +75,9 @@ def main() -> None:
             "env_ignored": ".env" in (ROOT / ".gitignore").read_text(encoding="utf-8"),
         },
         "documentation": {
-            "checklist": "docs/checklist_evaluacion_progreso.md",
-            "final_report": "docs/informe_tecnico_final.md",
-            "presentation_script": "docs/guion_presentacion_ep3.md",
+            "checklist": "docs/markdown/checklist_evaluacion_progreso.md",
+            "final_report": "docs/markdown/informe_tecnico_final.md",
+            "presentation_script": "docs/markdown/guion_presentacion_ep3.md",
         },
         "evidence_sha256": evidence_hashes,
         "pending_external": [

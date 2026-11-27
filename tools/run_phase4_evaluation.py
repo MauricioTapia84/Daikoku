@@ -6,6 +6,7 @@ import tempfile
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -15,8 +16,8 @@ from src.ingesta import extract_text
 from src.performance import snapshot_gpu_resources, snapshot_process_resources, summarize_latency, throughput_per_second
 from src.retrieval import VectorStore
 
-DATASET_PATH = ROOT / "docs" / "evaluation_dataset.json"
-OUTPUT_DIR = ROOT / "docs" / "evidence"
+DATASET_PATH = ROOT / "docs" / "data" / "evaluation_dataset.json"
+OUTPUT_DIR = ROOT / "docs" / "data" / "evidence"
 
 
 def main():
@@ -50,6 +51,7 @@ def main():
 
     agent = DaikokuAgent()
     agent.store = store
+    session_prefix = f"phase4_{uuid4().hex[:8]}"
 
     started_suite = time.perf_counter()
     for run_number in range(1, 6):
@@ -60,7 +62,11 @@ def main():
             retrieval_latencies.append(retrieval_ms)
 
             end_started = time.perf_counter()
-            answer = agent.answer(item["query"], context=[result["text"] for result in results], session_id=f"phase4_run_{run_number}")
+            answer = agent.answer(
+                item["query"],
+                context=[result["text"] for result in results],
+                session_id=f"{session_prefix}_{run_number}",
+            )
             end_ms = (time.perf_counter() - end_started) * 1000.0
             end_to_end_latencies.append(end_ms)
 

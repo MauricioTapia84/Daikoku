@@ -8,6 +8,7 @@ from pathlib import Path
 from src.agente import AgentState, DaikokuAgent
 from src.generacion import generate_answer
 from src.ingesta import extract_text, load_documents, chunk_text_with_metadata
+from src.traduccion import translate_to_spanish
 from src.quality import evaluate_answer_quality, evaluate_consistency, mean_reciprocal_rank, ndcg_at_k, precision_at_k, recall_at_k
 from src.retrieval import VectorStore
 
@@ -24,6 +25,94 @@ class TestDaikoku(unittest.TestCase):
             self.assertIn("weights", text)
         finally:
             os.unlink(temp_path)
+
+    def test_extract_text_from_markdown_preserves_headings(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as handle:
+            handle.write("# Redes neuronales\n\nAprenden patrones a partir de datos.")
+            temp_path = handle.name
+
+        try:
+            text = extract_text(temp_path)
+            self.assertIn("# Redes neuronales", text)
+            self.assertIn("\n\n", text)
+        finally:
+            os.unlink(temp_path)
+
+    def test_ingest_office_file_uses_extracted_text_and_metadata(self):
+        from types import SimpleNamespace
+
+        with tempfile.NamedTemporaryFile("wb", suffix=".docx", delete=False) as handle:
+            temp_path = handle.name
+
+        try:
+            converter = mock.Mock()
+            converter.convert.return_value = SimpleNamespace(
+                text_content="Contenido académico extraído de Word. Segundo enunciado sobre agentes."
+            )
+            with mock.patch("src.ingesta.MarkItDown", return_value=converter):
+                agent = DaikokuAgent()
+                extracted_chunks = agent.ingest_file(temp_path)
+
+            self.assertTrue(agent.store.documents)
+            self.assertTrue(extracted_chunks)
+            metadata = agent.store.documents[0]["metadata"]
+            self.assertEqual(metadata["source"], os.path.basename(temp_path))
+            self.assertEqual(metadata["title"], os.path.basename(temp_path))
+            self.assertEqual(metadata["document_type"], "docx")
+            self.assertTrue(metadata["ingested_at"])
+            self.assertIn("Contenido académico", agent.store.documents[0]["text"])
+        finally:
+            os.unlink(temp_path)
+
+    def test_gradio_form_uses_spanish_labels_and_supported_uploads(self):
+        import main
+
+        with mock.patch.object(main, "agent") as agent, mock.patch.object(main.gr, "ChatInterface") as chat_interface:
+            main.main()
+
+        agent.add_documents.assert_called_once()
+        config = chat_interface.call_args.kwargs
+        self.assertEqual(config["textbox"].label, "Consulta académica")
+        self.assertEqual(config["textbox"].placeholder, "Escribe tu pregunta aquí...")
+        self.assertEqual(config["textbox"].submit_btn, "Enviar")
+        self.assertEqual(config["additional_inputs"][0].label, "Texto académico adicional")
+        upload = config["additional_inputs"][1]
+        self.assertIn("Archivos académicos", upload.label)
+        self.assertEqual(upload.file_count, "multiple")
+        self.assertIn(".pdf", upload.file_types)
+        self.assertIn(".pptx", upload.file_types)
+        chat_interface.return_value.launch.assert_called_once_with(
+            server_name="0.0.0.0",
+            server_port=7860,
+            max_file_size="20mb",
+        )
+
+    def test_gradio_chat_ingests_uploaded_file_before_answering(self):
+        import main
+
+        progress = mock.Mock()
+        with mock.patch.object(main, "agent") as agent:
+            agent.answer.return_value = "Respuesta de prueba."
+            agent.ingest_file.return_value = ["Contenido recuperable de clase."]
+            answer = main.handle_chat(
+                "¿Qué explica?",
+                [],
+                "",
+                "C:\\documentos\\clase.md",
+                progress=progress,
+            )
+
+        self.assertEqual(answer, ("Respuesta de prueba.", None))
+        agent.ingest_file.assert_called_once_with("C:\\documentos\\clase.md")
+        self.assertEqual(agent.answer.call_args.args[0], "¿Qué explica?")
+        self.assertEqual(agent.answer.call_args.kwargs["context"], ["Contenido recuperable de clase."])
+        self.assertEqual(agent.answer.call_args.kwargs["session_id"], "gradio-chat")
+        agent.answer.call_args.kwargs["progress_callback"]("Buscando documentos...")
+        self.assertTrue(any(
+            "clase.md" in str(call) and "indexados 1 fragmento" in str(call)
+            for call in progress.call_args_list
+        ), progress.call_args_list)
+        progress.assert_any_call(None, desc="Buscando documentos...")
 
     def test_vector_store_search(self):
         store = VectorStore()
@@ -105,9 +194,215 @@ class TestDaikoku(unittest.TestCase):
             ],
             domain="documentos_academicos_universitarios",
         )
-        self.assertLess(len(answer), 300)
-        self.assertIn("Según", answer)
-        self.assertIn("evidencia", answer.lower())
+        self.assertIn("El modo local no sintetiza", answer)
+        self.assertIn("redes neuronales", answer.lower())
+
+    def test_translation_module_translates_only_the_supplied_evidence(self):
+        translator = mock.Mock(return_value="PointNet procesa nubes de puntos.")
+        translation = translate_to_spanish("PointNet processes point clouds.", translator)
+        empty_translation = translate_to_spanish("  ", translator)
+
+        self.assertEqual(translation, "PointNet procesa nubes de puntos.")
+        self.assertIsNone(empty_translation)
+        translator.assert_called_once()
+        prompt = translator.call_args.args[0]
+        self.assertIn("Traduce fielmente al español", prompt)
+        self.assertIn("PointNet processes point clouds.", prompt)
+
+    def test_local_mode_translates_matching_english_evidence(self):
+        context = ["PointNet is a neural network that uses a shared MLP per point."]
+        with mock.patch.dict(os.environ, {
+            "DAIKOKU_LLM_PROVIDER": "local",
+            "MISTRAL_API_KEY": "test-mistral-key",
+        }, clear=False):
+            with mock.patch("src.generacion._read_google_api_key", return_value=None):
+                with mock.patch("src.generacion.Mistral") as fake_mistral:
+                    fake_client = mock.Mock()
+                    fake_client.chat.complete.return_value.choices = [
+                        mock.Mock(message=mock.Mock(content="PointNet procesa nubes de puntos con una red neuronal."))
+                    ]
+                    fake_mistral.return_value = fake_client
+                    answer = generate_answer("¿Qué es PointNet?", context)
+
+        self.assertIn("PointNet procesa", answer)
+        prompt = fake_client.chat.complete.call_args.kwargs["messages"][0]["content"]
+        self.assertIn("Traduce fielmente al español", prompt)
+
+    def test_translation_tries_the_alternate_provider_when_the_selected_one_fails(self):
+        context = ["PointNet is a neural network that uses a shared MLP per point."]
+        statuses = []
+        fake_gemini = mock.Mock()
+        fake_gemini.models.generate_content.return_value = mock.Mock(
+            text="PointNet procesa nubes de puntos con una red neuronal."
+        )
+        with mock.patch.dict(os.environ, {
+            "DAIKOKU_LLM_PROVIDER": "mistral",
+            "MISTRAL_API_KEY": "test-mistral-key",
+            "GOOGLE_API_KEY": "test-gemini-key",
+        }, clear=False):
+            with mock.patch("src.generacion.Mistral", side_effect=RuntimeError("unavailable")) as mistral:
+                with mock.patch("src.generacion.genai", mock.Mock()):
+                    with mock.patch("src.generacion._get_gemini_client", return_value=fake_gemini):
+                        answer = generate_answer(
+                            "¿Qué es PointNet?",
+                            context,
+                            status_callback=statuses.append,
+                        )
+
+        self.assertIn("PointNet procesa", answer)
+        mistral.assert_called_once()
+        self.assertTrue(any(item.get("module") == "mistral" and item.get("status") == "failed" for item in statuses))
+        self.assertTrue(any(item.get("module") == "gemini" and item.get("status") == "ok" for item in statuses))
+
+    def test_translation_failure_uses_spanish_wikipedia_as_answer_evidence(self):
+        from src.generacion import TRANSLATION_FAILURE_MESSAGE
+
+        agent = DaikokuAgent()
+        wikipedia = "Las redes neuronales son modelos computacionales que aprenden patrones."
+        state = AgentState(
+            question="¿Qué son las redes neuronales?",
+            context=["Neural networks are computational models that learn patterns."],
+            session_id="translation_wikipedia_fallback_test",
+            trace_id="private-translation-trace",
+        )
+        with mock.patch("src.agente.generate_answer", return_value=TRANSLATION_FAILURE_MESSAGE):
+            with mock.patch.object(agent, "buscar_contexto_externo", return_value=[wikipedia]):
+                result = agent._finalizer_node(state.to_dict())
+
+        self.assertIn(wikipedia, result["answer"])
+        self.assertIn("Según Wikipedia en español", result["answer"])
+        self.assertEqual(result["context"], [wikipedia])
+        self.assertEqual(result["sources"], [wikipedia])
+        statuses = [
+            event for event in agent.get_persistent_session_events(state.session_id)
+            if event.get("event") == "module_status"
+        ]
+        self.assertTrue(any(event.get("module") == "fallback" and event.get("status") == "ok" for event in statuses))
+
+    def test_local_mode_presents_spanish_wikipedia_evidence_as_answer(self):
+        agent = DaikokuAgent()
+        evidence = (
+            "Red neuronal artificial: En el aprendizaje automático, una red neuronal artificial "
+            "es un modelo inspirado en redes biológicas."
+        )
+        state = AgentState(
+            question="¿Qué son las redes neuronales?",
+            context=[evidence],
+            external_context=[evidence],
+            sources=[evidence],
+            session_id="local_wikipedia_answer_test",
+        )
+        with mock.patch(
+            "src.agente.generate_answer",
+            return_value="El modo local no sintetiza texto; estos son los fragmentos coincidentes.",
+        ):
+            result = agent._finalizer_node(state.to_dict())
+
+        self.assertIn("Según Wikipedia en español", result["answer"])
+        self.assertIn(evidence, result["answer"])
+        self.assertNotIn("modo local no sintetiza", result["answer"].lower())
+        self.assertEqual(result["context"], [evidence])
+        self.assertEqual(result["sources"], [evidence])
+        statuses = [
+            event for event in agent.get_persistent_session_events(state.session_id)
+            if event.get("event") == "module_status"
+        ]
+        self.assertTrue(any(
+            event.get("module") == "fallback" and event.get("status") == "ok"
+            for event in statuses
+        ))
+
+    def test_local_mode_does_not_return_english_evidence_without_translation(self):
+        with mock.patch("src.generacion.get_llm_provider", return_value="local"):
+            with mock.patch("src.generacion._read_google_api_key", return_value=None):
+                with mock.patch("src.generacion._read_env_value", return_value=None):
+                    answer = generate_answer(
+                        "¿Qué son las redes neuronales?",
+                        [
+                            "Papers: Hinton et al. Distilling knowledge in a neural network; "
+                            "what people say and what it actually means."
+                        ],
+                    )
+        self.assertIn("No puedo responder con fiabilidad en español", answer)
+        self.assertNotIn("neural network", answer)
+
+    def test_local_mode_abstains_in_spanish_when_translation_provider_fails(self):
+        with mock.patch.dict(os.environ, {
+            "DAIKOKU_LLM_PROVIDER": "local",
+            "MISTRAL_API_KEY": "test-mistral-key",
+        }, clear=False):
+            with mock.patch("src.generacion._read_google_api_key", return_value=None):
+                with mock.patch("src.generacion.Mistral", side_effect=RuntimeError("unavailable")):
+                    answer = generate_answer(
+                        "¿Qué son las redes neuronales?",
+                        [
+                            "Papers: Hinton et al. Distilling knowledge in a neural network; "
+                            "what people say and what it actually means."
+                        ],
+                    )
+
+        self.assertIn("No puedo responder con fiabilidad en español", answer)
+        self.assertNotIn("neural network", answer)
+
+    def test_local_mode_rejects_provider_output_that_is_still_english(self):
+        with mock.patch.dict(os.environ, {
+            "DAIKOKU_LLM_PROVIDER": "local",
+            "MISTRAL_API_KEY": "test-mistral-key",
+        }, clear=False):
+            with mock.patch("src.generacion._read_google_api_key", return_value=None):
+                with mock.patch("src.generacion.Mistral") as fake_mistral:
+                    fake_client = mock.Mock()
+                    fake_client.chat.complete.return_value.choices = [
+                        mock.Mock(message=mock.Mock(content="PointNet is a neural network."))
+                    ]
+                    fake_mistral.return_value = fake_client
+                    answer = generate_answer(
+                        "¿Qué es PointNet?",
+                        ["PointNet is a neural network that uses a shared MLP per point."],
+                    )
+
+        self.assertIn("No puedo responder con fiabilidad en español", answer)
+        self.assertNotIn("PointNet is a neural network", answer)
+
+    def test_local_fallback_rejects_unrelated_evidence_instead_of_guessing(self):
+        answer = generate_answer(
+            "¿Qué son las redes neuronales?",
+            ["Swish/SiLU es una función de activación autorregulada propuesta en 2017."],
+        )
+        self.assertIn("no coincide lo suficiente", answer)
+        self.assertNotIn("se explica como", answer)
+        self.assertNotIn("Swish", answer)
+
+    def test_local_fallback_rejects_false_overlap_from_english_word_red(self):
+        answer = generate_answer(
+            "¿Qué son las redes neuronales?",
+            [
+                "q/p p − q (red area) mass that gets rejected (q − p)₊ (hatched) "
+                "resample from here. In region 1 (q ≥ p) it is always accepted."
+            ],
+        )
+        self.assertIn("no coincide lo suficiente", answer)
+        self.assertNotIn("red area", answer)
+
+    def test_local_mode_uses_configured_provider_if_local_evidence_is_insufficient(self):
+        with mock.patch.dict(os.environ, {
+            "DAIKOKU_LLM_PROVIDER": "local",
+            "MISTRAL_API_KEY": "test-mistral-key",
+        }, clear=False):
+            with mock.patch("src.generacion._read_google_api_key", return_value=None):
+                with mock.patch("src.generacion.Mistral") as fake_mistral:
+                    fake_client = mock.Mock()
+                    fake_client.chat.complete.return_value.choices = [
+                        mock.Mock(message=mock.Mock(content="Respuesta respaldada por Mistral."))
+                    ]
+                    fake_mistral.return_value = fake_client
+                    answer = generate_answer(
+                        "¿Qué son las redes neuronales?",
+                        ["q/p p − q (red area) mass that gets rejected."],
+                    )
+
+        self.assertEqual(answer, "Respuesta respaldada por Mistral.")
+        fake_client.chat.complete.assert_called_once()
 
     def test_generate_answer_uses_mistral_when_selected(self):
         with mock.patch.dict(os.environ, {
@@ -128,6 +423,37 @@ class TestDaikoku(unittest.TestCase):
 
                 self.assertEqual(result, "Respuesta desde Mistral.")
                 fake_mistral.assert_called_once_with(api_key="test-mistral-key")
+                self.assertEqual(fake_client.chat.complete.call_args.kwargs["max_tokens"], 512)
+                self.assertEqual(fake_client.chat.complete.call_args.kwargs["timeout_ms"], 2000)
+                self.assertIsNone(fake_client.chat.complete.call_args.kwargs["retries"])
+
+    def test_mistral_output_token_limit_is_configurable(self):
+        with mock.patch.dict(os.environ, {
+            "DAIKOKU_LLM_PROVIDER": "mistral",
+            "DAIKOKU_MAX_OUTPUT_TOKENS": "768",
+            "DAIKOKU_PROVIDER_TIMEOUT_MS": "2500",
+            "MISTRAL_API_KEY": "test-mistral-key",
+        }, clear=False):
+            with mock.patch("src.generacion.Mistral") as fake_mistral:
+                fake_client = mock.Mock()
+                fake_client.chat.complete.return_value.choices = [
+                    mock.Mock(message=mock.Mock(content="Respuesta completa."))
+                ]
+                fake_mistral.return_value = fake_client
+                self.assertEqual(
+                    generate_answer("¿Qué explica?", ["Evidencia pertinente."]),
+                    "Respuesta completa.",
+                )
+                self.assertEqual(fake_client.chat.complete.call_args.kwargs["max_tokens"], 768)
+                self.assertEqual(fake_client.chat.complete.call_args.kwargs["timeout_ms"], 2500)
+
+    def test_provider_timeout_rejects_out_of_range_values(self):
+        with mock.patch.dict(os.environ, {
+            "DAIKOKU_LLM_PROVIDER": "gemini",
+            "DAIKOKU_PROVIDER_TIMEOUT_MS": "100",
+        }, clear=False):
+            with self.assertRaisesRegex(ValueError, "entre 250 y 60000"):
+                generate_answer("¿Qué explica?", ["Evidencia pertinente."])
 
     def test_generate_answer_falls_back_locally_when_mistral_and_gemini_fail(self):
         with mock.patch.dict(os.environ, {
@@ -142,11 +468,16 @@ class TestDaikoku(unittest.TestCase):
                         ["Las redes neuronales aprenden patrones ajustando pesos."],
                     )
 
-                self.assertIn("Según la evidencia", result)
+                self.assertIn("El modo local no sintetiza", result)
                 self.assertIn("redes neuronales", result.lower())
 
     def test_generate_answer_uses_gemini_when_api_key_is_present(self):
-        with mock.patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key"}, clear=False):
+        with mock.patch.dict(os.environ, {
+            "DAIKOKU_LLM_PROVIDER": "gemini",
+            "DAIKOKU_PROVIDER_TIMEOUT_MS": "3500",
+            "DAIKOKU_MAX_OUTPUT_TOKENS": "512",
+            "GOOGLE_API_KEY": "test-key",
+        }, clear=False):
             with mock.patch("src.generacion.genai") as fake_genai:
                 fake_client = mock.Mock()
                 fake_response = mock.Mock()
@@ -161,8 +492,39 @@ class TestDaikoku(unittest.TestCase):
                 )
 
                 self.assertEqual(result, "Respuesta generada por Gemini.")
-                fake_genai.Client.assert_called_once_with(api_key="test-key")
-                fake_client.models.generate_content.assert_called_once()
+                fake_genai.Client.assert_called_once_with(
+                    api_key="test-key",
+                    http_options={"timeout": 3500, "retry_options": {"attempts": 1}},
+                )
+                fake_client.models.generate_content.assert_called_once_with(
+                    model="gemini-2.5-flash",
+                    contents=mock.ANY,
+                    config={"max_output_tokens": 512},
+                )
+                self.assertEqual(
+                    fake_client.models.generate_content.call_args.kwargs["config"]["max_output_tokens"],
+                    512,
+                )
+                self.assertEqual(
+                    fake_genai.Client.call_args.kwargs["http_options"],
+                    {"timeout": 3500, "retry_options": {"attempts": 1}},
+                )
+
+    def test_provider_errors_report_account_access_and_billing_hints(self):
+        from src.generacion import _provider_error_details
+
+        class ProviderError(Exception):
+            def __init__(self, status_code):
+                self.status_code = status_code
+
+        self.assertEqual(
+            _provider_error_details("gemini", ProviderError(403)),
+            ("PermissionDenied", "habilita facturación y acceso a Gemini para el proyecto"),
+        )
+        self.assertEqual(
+            _provider_error_details("mistral", ProviderError(402)),
+            ("PaymentRequired", "habilita una suscripción o presupuesto de API en Mistral"),
+        )
 
     def test_langgraph_answer(self):
         agent = DaikokuAgent()
@@ -220,6 +582,63 @@ class TestDaikoku(unittest.TestCase):
         })
         self.assertEqual(external_state["route"], "external")
 
+    def test_router_uses_external_search_when_local_context_is_irrelevant(self):
+        agent = DaikokuAgent()
+        irrelevant = "q/p p − q (red area) mass that gets rejected."
+
+        self.assertTrue(agent._should_use_external_context(
+            "¿Qué son las redes neuronales?",
+            [irrelevant],
+        ))
+        self.assertFalse(agent._should_use_external_context(
+            "¿Qué son las redes neuronales?",
+            ["Las redes neuronales son modelos computacionales que aprenden patrones."],
+        ))
+
+        state = AgentState(
+            question="¿Qué son las redes neuronales?",
+            route="external",
+            context=[irrelevant],
+            sources=[irrelevant],
+        )
+        with mock.patch.object(agent, "buscar_contexto_externo", return_value=[]):
+            result = agent._retrieve_external_node(state.to_dict())
+        self.assertEqual(result["context"], [])
+        self.assertEqual(result["sources"], [])
+
+    def test_graph_answer_replaces_irrelevant_local_context_with_wikipedia_evidence(self):
+        agent = DaikokuAgent()
+        irrelevant = "q/p p − q (red area) mass that gets rejected."
+        wikipedia = "Las redes neuronales son modelos computacionales inspirados en el cerebro."
+        agent.add_documents([irrelevant])
+        progress = []
+        with mock.patch.object(agent, "buscar_contexto_externo", return_value=[wikipedia]):
+            answer = agent.graph_answer(
+                "¿Qué son las redes neuronales?",
+                session_id="wikipedia_fallback_test",
+                progress_callback=progress.append,
+            )
+
+        self.assertIn("redes neuronales", answer.lower())
+        self.assertNotIn("red area", answer.lower())
+        self.assertTrue(any("Wikipedia" in item for item in progress))
+
+    def test_graph_answer_reports_progress_for_each_workflow_stage(self):
+        agent = DaikokuAgent()
+        agent.add_documents(["Las redes neuronales son modelos computacionales que aprenden patrones."])
+        progress = []
+
+        agent.graph_answer(
+            "¿Qué son las redes neuronales?",
+            session_id="progress_stages_test",
+            progress_callback=progress.append,
+        )
+
+        self.assertTrue(any("seleccionando la ruta" in item.lower() for item in progress))
+        self.assertTrue(any("documentos cargados" in item for item in progress))
+        self.assertTrue(any("memoria" in item.lower() for item in progress))
+        self.assertTrue(any("Respuesta lista" in item for item in progress))
+
     def test_without_local_context_and_with_local_context_behaviors(self):
         agent = DaikokuAgent()
 
@@ -255,6 +674,114 @@ class TestDaikoku(unittest.TestCase):
         agent = DaikokuAgent()
         result = agent.buscar_contexto_externo("machine learning", top_k=1)
         self.assertIsInstance(result, list)
+
+    def test_external_context_uses_user_agent_and_falls_back_to_english(self):
+        agent = DaikokuAgent()
+        spanish = mock.Mock()
+        spanish.json.return_value = {"query": {"pages": {}}}
+        english = mock.Mock()
+        english.json.return_value = {
+            "query": {
+                "pages": {
+                    "1": {
+                        "index": 1,
+                        "title": "Machine learning",
+                        "extract": (
+                            "Machine learning is a field of artificial intelligence. "
+                            "It uses data to improve performance."
+                        ),
+                    }
+                },
+            }
+        }
+        with mock.patch("src.agente.requests.get", side_effect=[spanish, english]) as get:
+            results = agent.buscar_contexto_externo("machine learning", top_k=1)
+
+        self.assertTrue(results)
+        self.assertIn("Machine learning", results[0])
+        self.assertEqual(get.call_count, 2)
+        self.assertIn("Daikoku", get.call_args_list[0].kwargs["headers"]["User-Agent"])
+        self.assertIn("es.wikipedia.org", get.call_args_list[0].args[0])
+        self.assertIn("en.wikipedia.org", get.call_args_list[1].args[0])
+        self.assertEqual(get.call_args_list[0].kwargs["params"]["generator"], "search")
+        self.assertEqual(get.call_args_list[0].kwargs["params"]["prop"], "extracts")
+        self.assertTrue(results[0].endswith("performance."))
+
+    def test_external_context_cleans_question_and_rejects_substring_matches(self):
+        agent = DaikokuAgent()
+        response = mock.Mock()
+        response.json.return_value = {
+            "query": {
+                "pages": {
+                    "1": {
+                        "index": 1,
+                        "title": "Reducción de ruido",
+                        "extract": "La reducción de ruido elimina ruido de una señal.",
+                    },
+                    "2": {
+                        "index": 2,
+                        "title": "Red neuronal artificial",
+                        "extract": (
+                            "En el aprendizaje automático, una red neuronal artificial es un modelo. "
+                            "Sus nodos conectados procesan información."
+                        ),
+                    },
+                }
+            }
+        }
+        with mock.patch("src.agente.requests.get", return_value=response) as get:
+            results = agent.buscar_contexto_externo(
+                "¿Qué son las redes neuronales?",
+                top_k=1,
+                languages=("es",),
+            )
+
+        self.assertEqual(get.call_args.kwargs["params"]["gsrsearch"], "redes neuronales")
+        self.assertTrue(results)
+        self.assertIn("Red neuronal artificial", results[0])
+        self.assertNotIn("Reducción de ruido", results[0])
+
+    def test_external_context_discards_incomplete_search_excerpts(self):
+        agent = DaikokuAgent()
+        fragment = "lo son los grafos, a diferencia de las redes neuronales convencionales"
+        results = agent.store._filter_external_candidates(
+            [{"title": "Redes neuronales gráficas", "snippet": fragment}],
+            "¿Qué son las redes neuronales gráficas?",
+            top_k=1,
+            max_chars=600,
+        )
+
+        self.assertEqual(results, [])
+
+    def test_external_context_rejects_disambiguation_pages_for_specific_queries(self):
+        agent = DaikokuAgent()
+        results = agent.store._filter_external_candidates(
+            [{
+                "title": "Red neuronal",
+                "snippet": (
+                    "Red neuronal puede referirse a la red biológica o a una red neuronal artificial."
+                ),
+            }],
+            "¿Qué son las redes neuronales gráficas?",
+            top_k=1,
+            max_chars=600,
+        )
+
+        self.assertEqual(results, [])
+
+    def test_external_context_truncates_only_at_complete_sentence(self):
+        agent = DaikokuAgent()
+        title = "Redes neuronales gráficas"
+        sentence = "Las redes neuronales gráficas procesan datos representados como grafos."
+        fragment = f"{sentence} Esta continuación no debe quedar cortada {'x' * 200}."
+        results = agent.store._filter_external_candidates(
+            [{"title": title, "snippet": fragment}],
+            "redes neuronales gráficas",
+            top_k=1,
+            max_chars=120,
+        )
+
+        self.assertEqual(results, [f"{title}: {sentence}"])
 
     def test_conversation_continuity_and_repeat_protection(self):
         agent = DaikokuAgent()
@@ -505,7 +1032,7 @@ class TestDaikoku(unittest.TestCase):
             agent.validate_workflow_state(invalid_state)
 
     def test_phase1_evaluation_dataset_and_baseline_artifacts(self):
-        dataset_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "evaluation_dataset.json")
+        dataset_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "data", "evaluation_dataset.json")
         with open(dataset_path, "r", encoding="utf-8") as handle:
             dataset = json.load(handle)
 
@@ -515,7 +1042,7 @@ class TestDaikoku(unittest.TestCase):
         self.assertTrue(any(item["category"] == "vague" for item in dataset["queries"]))
         self.assertTrue(any(item["category"] == "no_evidence" for item in dataset["queries"]))
 
-        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "evidence")
+        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "data", "evidence")
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase1_baseline.json")))
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase1_baseline.csv")))
 
@@ -528,6 +1055,29 @@ class TestDaikoku(unittest.TestCase):
         self.assertEqual(recall_at_k(relevant, retrieved, 3), 1.0)
         self.assertEqual(mean_reciprocal_rank(relevant, [retrieved]), 1.0)
         self.assertGreater(ndcg_at_k(relevance_grades, retrieved, 3), 0.0)
+
+    def test_phase2_retrieval_classification_uses_ground_truth_recall(self):
+        from tools.run_phase2_evaluation import classify_retrieval
+
+        relevant = {("doc-a", 1)}
+        self.assertEqual(
+            classify_retrieval(relevant, [("doc-a", 1), ("doc-b", 1)]),
+            "unjudged_context",
+        )
+        self.assertEqual(
+            classify_retrieval(relevant, [("doc-a", 1)]),
+            "none",
+        )
+        self.assertEqual(
+            classify_retrieval({("doc-a", 1), ("doc-b", 1)}, [("doc-a", 1)]),
+            "partial_context",
+        )
+        self.assertEqual(classify_retrieval(relevant, []), "retrieval_miss")
+        self.assertEqual(classify_retrieval(set(), []), "no_evidence")
+        self.assertEqual(
+            classify_retrieval(set(), [("doc-b", 1)]),
+            "false_positive_context",
+        )
 
     def test_phase2_context_answer_and_consistency_metrics(self):
         answer_quality = evaluate_answer_quality(
@@ -629,6 +1179,39 @@ class TestDaikoku(unittest.TestCase):
             self.assertEqual(summary["record_count"], 1)
             self.assertEqual(summary["trace_count"], 1)
 
+    def test_operational_status_reports_recent_tasks_without_trace_ids(self):
+        from src.telemetry import TraceStore
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            store = TraceStore(temp_dir)
+            store.append(
+                "module_status",
+                "academic_domain",
+                "academic_case",
+                module="gemini",
+                status="failed",
+                error_type="PermissionDenied",
+                error_hint="habilita facturación y acceso a Gemini para el proyecto",
+                trace_id="private-trace",
+            )
+            store.append(
+                "task_progress",
+                "academic_domain",
+                "academic_case",
+                task="Consultando Gemini...",
+                trace_id="private-trace",
+            )
+
+            status = store.operational_status()
+
+        self.assertEqual(status["modules"]["gemini"]["status"], "failed")
+        self.assertEqual(
+            status["modules"]["gemini"]["error_hint"],
+            "habilita facturación y acceso a Gemini para el proyecto",
+        )
+        self.assertEqual(status["last_task"]["task"], "Consultando Gemini...")
+        self.assertNotIn("private-trace", repr(status))
+
     def test_phase5_agent_persists_and_queries_telemetry(self):
         agent = DaikokuAgent()
         agent.add_documents(["Las redes neuronales aprenden patrones ajustando pesos."])
@@ -642,7 +1225,7 @@ class TestDaikoku(unittest.TestCase):
         self.assertGreaterEqual(telemetry_summary["record_count"], 1)
 
     def test_phase4_benchmark_exporter_artifacts_exist(self):
-        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "evidence")
+        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "data", "evidence")
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase4_performance.json")))
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase4_performance.csv")))
 
@@ -659,6 +1242,26 @@ class TestDaikoku(unittest.TestCase):
         self.assertTrue(dashboard["performance"])
         self.assertTrue(dashboard["telemetry"])
 
+    def test_dashboard_runtime_health_reads_safe_api_status(self):
+        from io import BytesIO
+        from src.dashboard_data import load_api_health
+
+        payload = b'{"status":"healthy","vector_backend":"faiss","gemini_configured":false,"mistral_configured":false}'
+        with mock.patch.dict(os.environ, {"DAIKOKU_API_HEALTH_URL": "http://api.test/health"}):
+            with mock.patch("src.dashboard_data.urlopen", return_value=BytesIO(payload)) as request:
+                status = load_api_health()
+
+        request.assert_called_once_with("http://api.test/health", timeout=1.5)
+        self.assertEqual(status["status"], "healthy")
+        self.assertNotIn("api_key", status)
+
+    def test_dashboard_runtime_health_returns_unavailable_for_api_errors(self):
+        from urllib.error import URLError
+        from src.dashboard_data import load_api_health
+
+        with mock.patch("src.dashboard_data.urlopen", side_effect=URLError("offline")):
+            self.assertIsNone(load_api_health())
+
     def test_phase6_dashboard_has_no_raw_json_panels(self):
         dashboard_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "dashboard.py")
         with open(dashboard_path, "r", encoding="utf-8") as handle:
@@ -666,7 +1269,7 @@ class TestDaikoku(unittest.TestCase):
         self.assertNotIn("st.json", dashboard_code)
 
     def test_phase6_phase_evidence_files_are_available(self):
-        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "evidence")
+        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "data", "evidence")
         for name in (
             "phase1_baseline.json",
             "phase2_metrics.json",
@@ -677,7 +1280,7 @@ class TestDaikoku(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(evidence_dir, name)))
 
     def test_phase5_telemetry_evidence_artifacts_exist(self):
-        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "evidence")
+        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "data", "evidence")
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase5_telemetry.json")))
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase5_telemetry.csv")))
 
@@ -690,7 +1293,11 @@ class TestDaikoku(unittest.TestCase):
             rank_anomalies,
         )
 
-        retrieval = detect_retrieval_anomalies({"retrieval_miss": 30, "partial_context": 20})
+        retrieval = detect_retrieval_anomalies({
+            "retrieval_miss": 30,
+            "partial_context": 20,
+            "unjudged_context": 5,
+        })
         latency = detect_latency_anomalies({
             "end_to_end_latency": {"p95_ms": 1292.31},
             "node_latency": {"finalizer": {"mean_ms": 1161.84}, "router": {"mean_ms": 0.17}},
@@ -703,9 +1310,12 @@ class TestDaikoku(unittest.TestCase):
         findings = rank_anomalies(retrieval + latency + consistency + trace)
         self.assertTrue(findings)
         self.assertIn(findings[0]["severity"], {"critical", "high", "medium", "low"})
+        self.assertIn("unjudged_context", {item["anomaly"] for item in retrieval})
+        miss = next(item for item in retrieval if item["anomaly"] == "retrieval_miss")
+        self.assertIn("ya están implementados", miss["recommendation"])
 
     def test_phase7_anomaly_report_artifacts_exist(self):
-        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "evidence")
+        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "data", "evidence")
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase7_anomalies.json")))
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase7_anomalies.csv")))
 
@@ -737,6 +1347,34 @@ class TestDaikoku(unittest.TestCase):
         results = store.hybrid_search("¿Qué son las redes neuronales?", top_k=2)
         self.assertGreaterEqual(len(results), 1)
         self.assertIn("redes", results[0]["text"].lower())
+
+    def test_hybrid_search_recovers_comparative_and_architecture_evidence(self):
+        import json
+        from pathlib import Path
+
+        dataset_path = Path(__file__).resolve().parents[1] / "docs" / "data" / "evaluation_dataset.json"
+        dataset = json.loads(dataset_path.read_text(encoding="utf-8"))
+        store = VectorStore()
+        for item in dataset["corpus"]:
+            store.add_document(item["text"], {
+                "source": item["source"],
+                "chunk_id": item["chunk_id"],
+            })
+
+        for query_id in ("q3", "q6"):
+            query = next(item for item in dataset["queries"] if item["id"] == query_id)
+            results = store.hybrid_search(query["query"], top_k=3)
+            retrieved = {
+                (result["metadata"]["source"], result["metadata"]["chunk_id"])
+                for result in results
+            }
+            expected = {
+                (item["source"], item["chunk_id"])
+                for item in query["relevant_chunks"]
+            }
+            self.assertTrue(expected.issubset(retrieved), query_id)
+
+        self.assertEqual(store.hybrid_search("¿Cuál es la capital administrativa de Marte?", top_k=3), [])
 
     def test_phase8_mmr_retrieval_grader_and_query_rewriter(self):
         from src.retrieval import mmr_rank, grade_retrieval
@@ -833,7 +1471,7 @@ class TestDaikoku(unittest.TestCase):
         self.assertFalse(agent.get_checkpoints(session_id))
 
     def test_phase9_memory_evidence_artifacts_exist(self):
-        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "evidence")
+        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "data", "evidence")
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase9_memory.json")))
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase9_memory.csv")))
 
@@ -869,7 +1507,7 @@ class TestDaikoku(unittest.TestCase):
         self.assertIn("No puedo seguir instrucciones", answer)
 
     def test_phase10_security_evidence_artifacts_exist(self):
-        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "evidence")
+        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "data", "evidence")
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase10_security.json")))
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase10_security.csv")))
 
@@ -916,7 +1554,7 @@ class TestDaikoku(unittest.TestCase):
         self.assertEqual(resilience["max_retries"], 3)
 
     def test_phase11_resilience_evidence_artifacts_exist(self):
-        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "evidence")
+        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "data", "evidence")
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase11_resilience.json")))
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase11_resilience.csv")))
 
@@ -954,6 +1592,10 @@ class TestDaikoku(unittest.TestCase):
         health = client.get("/health")
         self.assertEqual(health.status_code, 200)
         self.assertIn("X-Trace-ID", health.headers)
+        health_payload = health.json()
+        self.assertIn("modules", health_payload)
+        self.assertIn("last_task", health_payload)
+        self.assertNotIn("trace_id", repr(health_payload))
 
         unauthorized = client.post("/answer", json={"question": "¿Qué son las redes neuronales?"})
         self.assertIn(unauthorized.status_code, {401, 200})
@@ -1047,7 +1689,7 @@ class TestDaikoku(unittest.TestCase):
             self.assertTrue(tampered["tampered"])
 
     def test_phase14_evidence_artifacts_exist(self):
-        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "evidence")
+        evidence_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "data", "evidence")
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase14_red_blue.json")))
         self.assertTrue(os.path.exists(os.path.join(evidence_dir, "phase14_red_blue.csv")))
 
@@ -1059,7 +1701,7 @@ class TestDaikoku(unittest.TestCase):
 
         root = os.path.dirname(os.path.dirname(__file__))
         script = os.path.join(root, "tools", "run_demo_presentation.py")
-        guion = os.path.join(root, "docs", "guion_presentacion_ep3.md")
+        guion = os.path.join(root, "docs", "markdown", "guion_presentacion_ep3.md")
         self.assertTrue(os.path.exists(script))
         self.assertTrue(os.path.exists(guion))
 
@@ -1108,7 +1750,7 @@ class TestDaikoku(unittest.TestCase):
         self.assertIn("daikoku_traces", compose)
 
     def test_phase1_manifest_and_phase4_execution_budget(self):
-        manifest_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "evidence", "benchmark_manifest.json")
+        manifest_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "data", "evidence", "benchmark_manifest.json")
         self.assertTrue(os.path.exists(manifest_path))
 
         with open(manifest_path, "r", encoding="utf-8") as handle:
@@ -1128,7 +1770,7 @@ class TestDaikoku(unittest.TestCase):
 
     def test_phase2_human_limits_and_phase5_parent_child_spans(self):
         root = os.path.dirname(os.path.dirname(__file__))
-        limits_path = os.path.join(root, "docs", "evaluacion_humana_y_limites_metricas.md")
+        limits_path = os.path.join(root, "docs", "markdown", "evaluacion_humana_y_limites_metricas.md")
         self.assertTrue(os.path.exists(limits_path))
 
         from src.observability_open import LocalSpanExporter
@@ -1208,7 +1850,7 @@ class TestDaikoku(unittest.TestCase):
         self.assertTrue(compressed)
         self.assertEqual(compressed[0]["metadata"]["source"], "a")
 
-        policy_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "politica_privacidad_seguridad.md")
+        policy_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "markdown", "politica_privacidad_seguridad.md")
         self.assertTrue(os.path.exists(policy_path))
 
     def test_phase9_checkpoint_time_travel_phase10_encryption_self_rag_supply_chain(self):
@@ -1244,13 +1886,13 @@ class TestDaikoku(unittest.TestCase):
         self.assertLessEqual(self_rag["attempt_count"], 2)
         self.assertIn("stop_reason", self_rag)
 
-        policy_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "rotacion_claves.md")
+        policy_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "docs", "markdown", "rotacion_claves.md")
         self.assertTrue(os.path.exists(policy_path))
 
     def test_secret_rotation_audit_and_gitignore_evidence(self):
         root = os.path.dirname(os.path.dirname(__file__))
         gitignore_path = os.path.join(root, ".gitignore")
-        audit_path = os.path.join(root, "docs", "evidence", "secret_audit.json")
+        audit_path = os.path.join(root, "docs", "data", "evidence", "secret_audit.json")
 
         with open(gitignore_path, "r", encoding="utf-8") as handle:
             gitignore = handle.read()

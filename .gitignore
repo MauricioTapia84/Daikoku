@@ -28,6 +28,7 @@ Thumbs.db
 # Local and deployment environment files
 .env
 .env.*
+!.env.example
 .env.production
 .env.staging
 deploy/certs/
@@ -51,6 +52,8 @@ htmlcov/
 *.sqlite3
 *.db
 data/
+!/docs/data/
+!/docs/data/**
 
 # Gradio / local runtime artifacts
 .gradio/
@@ -58,6 +61,12 @@ data/
 # Deliverable artifacts that should not be tracked unless intentionally exported
 *.docx
 *.pdf
+!/docs/pdf/
+!/docs/pdf/**
+!/docs/word/
+!/docs/word/**
+docs/pdf/EP2_ISY0101_estudiante.pdf
+docs/pdf/EP3_ISY0101_estudiante.pdf
 
 # Local reference material not required for the final delivery
 Ejemplos profesor/
@@ -65,8 +74,6 @@ Ejemplos profesor/
 **/Ejemplos profesor/*
 Ejemplos profesor/**
 Ejemplos profesor
-**/pauta/**
-docs/pauta/
 
 # Optional: keep project docs tracked
 # docs/

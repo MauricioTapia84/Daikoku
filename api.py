@@ -70,6 +70,8 @@ class HealthResponse(BaseModel):
     vector_backend: str
     mistral_configured: bool
     gemini_configured: bool
+    modules: dict[str, Any] = Field(default_factory=dict)
+    last_task: dict[str, Any] | None = None
 
 
 def require_api_token(x_api_token: str | None = Header(default=None)):
@@ -146,6 +148,8 @@ def health():
         vector_backend=snapshot["vector_backend"] or "none",
         mistral_configured=snapshot["mistral_configured"],
         gemini_configured=snapshot["gemini_configured"],
+        modules=snapshot.get("modules", {}),
+        last_task=snapshot.get("last_task"),
     )
 
 

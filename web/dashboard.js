@@ -64,6 +64,64 @@ function showUnavailable(canvasId, message) {
   if (parent) parent.innerHTML = `<div class="d-flex align-items-center justify-content-center h-100 text-secondary" role="status">${message}</div>`;
 }
 
+function renderModuleStatuses(modules) {
+  const target = document.getElementById("moduleStatusList");
+  if (!target) return;
+  target.replaceChildren();
+
+  const labels = {
+    gemini: "Gemini",
+    mistral: "Mistral",
+    translation: "Traducción",
+    wikipedia: "Wikipedia",
+    wikipedia_es: "Wikipedia ES",
+    wikipedia_en: "Wikipedia EN",
+    retrieval: "Recuperación local",
+    fallback: "Fallback",
+  };
+  const statuses = Object.entries(modules || {});
+  if (!statuses.length) {
+    target.textContent = "Sin ejecuciones recientes registradas por los módulos.";
+    return;
+  }
+
+  statuses.sort(([left], [right]) => left.localeCompare(right));
+  for (const [module, detail] of statuses) {
+    const row = document.createElement("div");
+    const state = String(detail?.status || "desconocido");
+    const error = detail?.error_type ? ` · ${detail.error_type}` : "";
+    const hint = detail?.error_hint ? ` — ${detail.error_hint}` : "";
+    row.className = state === "failed" ? "text-danger" : state === "ok" ? "text-success" : "text-secondary";
+    row.textContent = `${labels[module] || module}: ${state}${error}${hint}`;
+    target.appendChild(row);
+  }
+}
+
+function renderLastTask(task) {
+  const target = document.getElementById("lastTaskStatus");
+  if (!target) return;
+  if (!task?.task) {
+    target.textContent = "Última tarea: sin actividad registrada.";
+    return;
+  }
+
+  let state = task.status || "desconocido";
+  const updated = task.updated_at ? new Date(task.updated_at) : null;
+  if (state === "in_progress" && updated && Date.now() - updated.getTime() > 120000) {
+    state = "sin actualización reciente";
+  } else if (state === "in_progress") {
+    state = "en ejecución";
+  } else if (state === "completed") {
+    state = "completada";
+  } else if (state === "failed") {
+    state = "fallida";
+  }
+  const timeLabel = updated && Number.isFinite(updated.getTime())
+    ? ` · ${updated.toLocaleTimeString("es-CL")}`
+    : "";
+  target.textContent = `Última tarea ${state}: ${task.task}${timeLabel}`;
+}
+
 function populateFilters(phase5) {
   const traceComplete = phase5?.trace_complete || {};
   const traceFilter = document.getElementById("traceFilter");
@@ -126,9 +184,46 @@ function renderChunkAndProviderSummary(phase8, providerComparison) {
   target.textContent = `Chunks: ${chunkText || "sin evidencia"} · Proveedores: ${providerText}`;
 }
 
+async function loadRuntimeStatus() {
+  const badge = document.querySelector(".text-end .badge");
+  const target = document.getElementById("runtimeStatus");
+  if (!target) return;
+
+  try {
+    const apiUrl = `${window.location.protocol}//${window.location.hostname}:8000/health`;
+    const response = await fetch(apiUrl, { cache: "no-store" });
+    if (!response.ok) throw new Error(`API health returned ${response.status}`);
+    const health = await response.json();
+    target.textContent = `API ${health.status || "desconocida"} · backend ${health.vector_backend || "desconocido"} · Gemini ${health.gemini_configured ? "clave presente" : "sin clave"} · Mistral ${health.mistral_configured ? "clave presente" : "sin clave"}`;
+    renderModuleStatuses(health.modules);
+    renderLastTask(health.last_task);
+    if (badge) {
+      const modules = Object.values(health.modules || {});
+      const hasModuleFailures = modules.some(item => item?.status === "failed");
+      const healthy = ["healthy", "ok"].includes(String(health.status || "").toLowerCase()) && !hasModuleFailures;
+      badge.className = `badge rounded-pill px-3 py-2 ${healthy ? "text-bg-success" : "text-bg-warning"}`;
+      badge.textContent = healthy
+        ? "API saludable"
+        : hasModuleFailures
+          ? "Módulos con incidencias"
+          : "API con incidencias";
+    }
+  } catch (error) {
+    console.warn("API health unavailable:", error);
+    target.textContent = "Estado de la API no disponible; las métricas guardadas siguen visibles.";
+    renderModuleStatuses({});
+    renderLastTask(null);
+    if (badge) {
+      badge.className = "badge text-bg-warning rounded-pill px-3 py-2";
+      badge.textContent = "API no disponible";
+    }
+  }
+}
+
 async function init() {
   const updatedAt = document.getElementById("updatedAt");
   if (updatedAt) updatedAt.textContent = "Actualizando evidencia...";
+  loadRuntimeStatus();
 
   const [phase2, phase3, phase4, phase5, phase7, phase8, providerComparison] = await Promise.all([
     loadEvidence("phase2_metrics.json"),
@@ -181,13 +276,28 @@ async function init() {
   }
 
   const findings = phase7.findings || [];
-  document.getElementById("findingCount").textContent = `${findings.length} hallazgos`;
+  const generatedAt = phase7.summary?.generated_at_utc;
+  const generatedDate = generatedAt ? new Date(generatedAt) : null;
+  const isStale = !generatedDate || !Number.isFinite(generatedDate.getTime())
+    || Date.now() - generatedDate.getTime() > 24 * 60 * 60 * 1000;
+  const dateLabel = generatedDate && Number.isFinite(generatedDate.getTime())
+    ? generatedDate.toLocaleString("es-CL")
+    : "fecha desconocida";
+  document.getElementById("findingCount").textContent = `${findings.length} ${isStale ? "históricos" : "hallazgos"}`;
+  document.getElementById("findingsMeta").textContent = isStale
+    ? `Evaluación del ${dateLabel}. Datos históricos; no representan alertas en vivo.`
+    : `Evaluación del ${dateLabel}. Hallazgos del benchmark, complementados por el estado operativo en vivo.`;
   const body = document.getElementById("anomalyRows");
   body.innerHTML = findings.map(finding => {
     const severity = String(finding.severity || "medium").toLowerCase();
     const value = finding.count ?? finding.value_ms ?? finding.node ?? "—";
-    return `<tr><td><span class="badge rounded-pill severity-${severity}">${severity.toUpperCase()}</span></td><td>${finding.category || "general"}</td><td><strong>${finding.anomaly || ""}</strong><div class="small text-secondary">${value}</div></td><td>${finding.recommendation || ""}</td></tr>`;
+    const recommendation = {
+      retrieval_miss: "Revisar las consultas y chunks esperados que fallaron; la búsqueda híbrida y el reranking ya están implementados.",
+      partial_context: "Revisar los casos parciales del benchmark y ajustar chunking o ranking solo si la evidencia lo confirma.",
+    }[finding.anomaly] || finding.recommendation || "";
+    return `<tr><td><span class="badge rounded-pill severity-${severity}">${severity.toUpperCase()}</span></td><td>${finding.category || "general"}</td><td><strong>${finding.anomaly || ""}</strong><div class="small text-secondary">${value}</div></td><td>${recommendation}</td></tr>`;
   }).join("") || '<tr><td colspan="4" class="text-secondary text-center py-4">No hay anomalías registradas.</td></tr>';
 }
 
 init();
+window.setInterval(loadRuntimeStatus, 10000);

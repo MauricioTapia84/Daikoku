@@ -6,20 +6,27 @@ from typing import Iterable
 
 logger = logging.getLogger(__name__)
 
+SUPPORTED_EXTENSIONS = {".txt", ".md", ".rst", ".csv", ".pdf", ".docx", ".xlsx", ".xls", ".pptx"}
+
 try:
     from markitdown import MarkItDown
-except Exception:  # pragma: no cover - optional dependency for document conversion
+except ImportError:  # pragma: no cover - optional dependency for document conversion
     MarkItDown = None
 
 
 def _normalize_text(text: str) -> str:
-    return re.sub(r"\s+", " ", (text or "")).strip()
+    lines = [re.sub(r"[ \t]+", " ", line).strip() for line in (text or "").splitlines()]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
 def extract_text(file_path: str) -> str:
     """Return normalized text from a supported document format."""
     path = Path(file_path)
     suffix = path.suffix.lower()
+    if suffix not in SUPPORTED_EXTENSIONS:
+        raise ValueError(f"Formato no compatible: {suffix or '(sin extensión)'}.")
+    if not path.is_file():
+        raise FileNotFoundError(f"File not found: {file_path}")
 
     if suffix in {".txt", ".md", ".rst"}:
         return _normalize_text(path.read_text(encoding="utf-8", errors="ignore"))
@@ -39,8 +46,8 @@ def extract_text(file_path: str) -> str:
                 text = getattr(result, "text_content", None) or ""
                 if text:
                     return _normalize_text(text)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("MarkItDown no pudo extraer texto de %s; se usará pypdf: %s", path.name, exc)
 
         try:
             from pypdf import PdfReader
@@ -56,20 +63,16 @@ def extract_text(file_path: str) -> str:
         return _normalize_text("\n".join(pages))
 
     if suffix in {".docx", ".xlsx", ".xls", ".pptx"}:
-        if MarkItDown is not None:
-            try:
-                result = MarkItDown().convert(str(path))
-                text = getattr(result, "text_content", None) or ""
-                if text:
-                    return _normalize_text(text)
-            except Exception:
-                pass
-        raise ValueError(f"Unsupported document type for {suffix!r}. Install markitdown to process this file.")
-
-    if path.exists():
-        return _normalize_text(path.read_text(encoding="utf-8", errors="ignore"))
-
-    raise FileNotFoundError(f"File not found: {file_path}")
+        if MarkItDown is None:
+            raise ValueError(f"Para extraer {suffix}, instala la dependencia markitdown.")
+        try:
+            result = MarkItDown().convert(str(path))
+            text = getattr(result, "text_content", None) or ""
+        except Exception as exc:
+            raise ValueError(f"No se pudo extraer texto de {path.name}: {exc}") from exc
+        if not text.strip():
+            raise ValueError(f"No se encontró texto analizable en {path.name}.")
+        return _normalize_text(text)
 
 
 def chunk_text(text: str, chunk_size: int = 500, overlap: int = 80) -> list[str]:

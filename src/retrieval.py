@@ -1,11 +1,64 @@
 import logging
 import re
 import time
+import unicodedata
 from datetime import datetime, timezone
 from typing import Iterable, Sequence
 
 logging.getLogger("faiss").setLevel(logging.WARNING)
 logging.getLogger("faiss.loader").setLevel(logging.WARNING)
+
+_STOPWORDS = {
+    "a", "al", "algo", "como", "con", "cual", "cuales", "de", "del", "desde",
+    "donde", "el", "ella", "ellas", "ellos", "en", "entre", "es", "esta",
+    "este", "esto", "la", "las", "lo", "los", "mas", "mi", "o", "para",
+    "por", "que", "se", "su", "sus", "un", "una", "y", "what", "how", "does",
+    "is", "the", "are", "for", "of", "to",
+}
+_TOKEN_ALIASES = {
+    "agent": "agente",
+    "agents": "agente",
+    "aprende": "aprendizaje",
+    "aprenden": "aprendizaje",
+    "aprender": "aprendizaje",
+    "capas": "capa",
+    "deep": "profundo",
+    "layers": "capa",
+    "layer": "capa",
+    "learn": "aprendizaje",
+    "learning": "aprendizaje",
+    "memory": "memoria",
+    "memories": "memoria",
+    "network": "red",
+    "networks": "red",
+    "neural": "neuronal",
+    "neurons": "neurona",
+    "neuronales": "neuronal",
+    "neuronas": "neurona",
+    "node": "nodo",
+    "nodes": "nodo",
+    "patterns": "patron",
+    "patrones": "patron",
+    "weight": "peso",
+    "weights": "peso",
+    "pesos": "peso",
+    "retrieval": "recuperacion",
+    "redes": "red",
+    "separa": "separar",
+    "separan": "separar",
+    "separar": "separar",
+    "short": "corto",
+    "persistent": "persistente",
+}
+_SENTENCE_BOUNDARY = re.compile(
+    r"[.!?](?:[\"')\]]*)?(?=\s+[A-ZÁÉÍÓÚÜÑ¿¡]|\s*$)"
+)
+_DISAMBIGUATION_MARKERS = (
+    "may refer to",
+    "puede referirse a",
+    "puede hacer referencia a",
+    "página de desambiguación",
+)
 
 try:
     import faiss  # type: ignore
@@ -22,14 +75,17 @@ try:
 except Exception:  # pragma: no cover - optional backend dependency
     chromadb = None
 
-from .embeddings import cosine_similarity, embed_text
+from .embeddings import cosine_similarity, embed_text, semantic_model_loaded
 from .ingesta import chunk_text
 
 
 def _normalize_tokens(text: str) -> set[str]:
+    normalized = unicodedata.normalize("NFKD", (text or "").lower())
+    normalized = "".join(char for char in normalized if not unicodedata.combining(char))
     return {
-        token for token in re.findall(r"[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]+", (text or "").lower())
-        if len(token) > 2
+        _TOKEN_ALIASES.get(token, token)
+        for token in re.findall(r"[a-z]+", normalized)
+        if len(token) > 2 and token not in _STOPWORDS
     }
 
 
@@ -211,41 +267,53 @@ class VectorStore:
             "see also",
             "other uses",
         )
-        normalized: list[str] = []
+        normalized: list[tuple[str, int]] = []
         seen: set[str] = set()
 
         for item in results[: max(2, top_k * 4)]:
             title = str(item.get("title", "") or "").strip()
-            snippet = str(item.get("snippet", "") or "").strip()
+            snippet = " ".join(str(item.get("snippet", "") or "").split())
             if not title and not snippet:
                 continue
-            text = f"{title}. {snippet}" if title else snippet
-            text = " ".join(text.split())
+            sentence_boundaries = list(_SENTENCE_BOUNDARY.finditer(snippet))
+            if not sentence_boundaries:
+                continue
+            snippet = snippet[: sentence_boundaries[-1].end()].rstrip()
+            text = f"{title}: {snippet}" if title else snippet
             if not text or text in seen:
                 continue
 
             lowered = text.lower()
+            if any(marker in lowered for marker in _DISAMBIGUATION_MARKERS):
+                continue
             if any(marker in lowered for marker in generic_markers):
-                if not query_tokens or not any(token in lowered for token in query_tokens):
+                if not query_tokens or not query_tokens.intersection(_normalize_tokens(text)):
                     continue
 
             if query_tokens:
                 text_tokens = _normalize_tokens(text)
                 overlap = len(query_tokens & text_tokens) / max(len(query_tokens), 1)
-                if overlap < min_overlap and not any(token in lowered for token in query_tokens):
+                if overlap < min_overlap:
                     continue
 
             seen.add(text)
-            normalized.append(text)
+            normalized.append((text, len(title) + 2 if title else 0))
 
         compact: list[str] = []
         current_chars = 0
-        for entry in normalized[:top_k]:
+        for entry, content_offset in normalized[:top_k]:
             if current_chars + len(entry) > max_chars:
                 remaining = max_chars - current_chars
-                if remaining <= 0:
+                if remaining <= content_offset:
                     break
-                compact.append(entry[:remaining].rstrip())
+                truncated = entry[:remaining]
+                sentence_boundaries = [
+                    match.end()
+                    for match in _SENTENCE_BOUNDARY.finditer(truncated)
+                    if match.end() > content_offset
+                ]
+                if sentence_boundaries:
+                    compact.append(truncated[: sentence_boundaries[-1]].rstrip())
                 break
             compact.append(entry)
             current_chars += len(entry)
@@ -328,8 +396,12 @@ class VectorStore:
         return evaluations
 
     def hybrid_search(self, query: str, top_k: int = 3, min_score: float = 0.0, lambda_diversity: float = 0.65) -> list[dict]:
-        semantic_results = self.search(query, top_k=max(top_k * 3, 6), min_score=min_score)
+        if not query or not str(query).strip() or not self.documents:
+            return []
+
+        semantic_results = self.search(query, top_k=self.document_count, min_score=0.0)
         query_tokens = _normalize_tokens(query)
+        semantic_model_available = semantic_model_loaded()
 
         candidates = []
         for result in semantic_results:
@@ -341,10 +413,9 @@ class VectorStore:
                 else 0.0
             )
             semantic_score = float(result.get("score", 0.0))
-            metadata = dict(result.get("metadata", {}) or {})
-            source = str(metadata.get("source", "") or "")
-            source_bonus = 0.08 if source and source != "unknown" else 0.0
-            combined_score = (0.55 * semantic_score) + (0.35 * lexical_score) + source_bonus
+            if lexical_score == 0.0 and (semantic_score == 0.0 or not semantic_model_available):
+                continue
+            combined_score = (0.3 * semantic_score) + (0.7 * lexical_score)
 
             candidate = dict(result)
             candidate["semantic_score"] = round(semantic_score, 6)
@@ -354,7 +425,7 @@ class VectorStore:
 
         candidates.sort(key=lambda item: item["score"], reverse=True)
         reranked = mmr_rank(query, candidates, top_k=top_k, lambda_diversity=lambda_diversity)
-        return [item for item in reranked if item["score"] >= min_score][:top_k]
+        return [item for item in reranked if item["score"] > 0.0 and item["score"] >= min_score][:top_k]
 
     def compress_fragments(self, fragments: Sequence[dict], max_chars: int = 1200) -> list[dict]:
         """Extrae fragmentos relevantes sin perder metadata obligatoria y limita el contexto total."""

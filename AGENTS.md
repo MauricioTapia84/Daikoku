@@ -40,8 +40,16 @@ Daikoku es un asistente académico RAG. Prioriza respuestas sustentadas por docu
 Ejecutar desde la raíz en PowerShell:
 
 ```powershell
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
 python -m unittest tests.test_daikoku -q
+python -m unittest tests.test_daikoku.TestDaikoku.test_agent_answer -v
+docker compose down
 python tools/run_phase1_baseline.py
 python tools/run_phase2_evaluation.py
 python tools/run_phase3_evaluation.py
@@ -50,16 +58,15 @@ python tools/run_phase7_evaluation.py
 python tools/run_phase8_chunk_benchmark.py
 python tools/run_phase10_evaluation.py
 python tools/run_phase11_evaluation.py
-docker compose config
-docker compose up --build
 ```
 
 Para iniciar componentes sin Docker: `python main.py`, `uvicorn api:app --reload`, `streamlit run dashboard.py` y `python mcp_server.py` según el propósito.
 
 ## Evidencia y entrega EP3
 
-- [docs/checklist_evaluacion_progreso.md](docs/checklist_evaluacion_progreso.md) es la matriz de cierre. Actualiza una casilla solo con evidencia verificable y no marques `[x]` por intención.
-- Los resultados reproducibles van en `docs/evidence/` y deben incluir JSON/CSV cuando corresponda.
+- [docs/markdown/checklist_evaluacion_progreso.md](docs/markdown/checklist_evaluacion_progreso.md) es la matriz de cierre. Actualiza una casilla solo con evidencia verificable y no marques `[x]` por intención.
+- Los resultados reproducibles van en `docs/data/evidence/` y deben incluir JSON/CSV cuando corresponda.
+- La documentación está agrupada por formato en [docs/README.md](docs/README.md); las capturas visuales están en `docs/images/captures/`.
 - Al cambiar recuperación, añade datos de Precision@k, Recall@k, MRR, nDCG, latencia y resultado antes/después.
 - Al cambiar rendimiento, registra promedio, mediana, p95, máximo, throughput y recursos disponibles.
 - Al cambiar seguridad, añade pruebas negativas, casos PII/inyección/salida peligrosa y límites documentados.
@@ -76,4 +83,4 @@ Para iniciar componentes sin Docker: `python main.py`, `uvicorn api:app --reload
 6. Completar privacidad y controles avanzados solo dentro de alcance local/controlado.
 7. No declares un ítem cerrado sin código ejecutable, prueba o evidencia, explicación técnica, uso en presentación y limitaciones registradas.
 
-Consulta [README.md](README.md) para ejecución general, [docs/benchmark_retrieval.md](docs/benchmark_retrieval.md) para recuperación y [docs/observabilidad_produccion.md](docs/observabilidad_produccion.md) para trazabilidad. Si aparece una contradicción entre documentación y código, documenta el comportamiento real y limita la afirmación hasta verificarlo.
+Consulta [README.md](README.md) para ejecución general, [docs/markdown/benchmark_retrieval.md](docs/markdown/benchmark_retrieval.md) para recuperación y [docs/markdown/observabilidad_produccion.md](docs/markdown/observabilidad_produccion.md) para trazabilidad. Si aparece una contradicción entre documentación y código, documenta el comportamiento real y limita la afirmación hasta verificarlo.

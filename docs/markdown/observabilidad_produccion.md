@@ -35,8 +35,18 @@ El agente registra eventos como:
 - `observability`
 - `finalizer_output`
 - `benchmark_retrieval`
+- `task_progress`, `task_completed` y `task_failed`
+- `module_status` para recuperación local, Gemini, Mistral, traducción y Wikipedia
 
 Cada evento se persiste en la estructura de observabilidad del agente y se expone en logs con el payload asociado.
+
+## Progreso y estado operativo
+
+La interfaz Gradio presenta las descripciones de progreso del flujo mientras procesa una consulta, por ejemplo, la selección de ruta, la búsqueda documental, la traducción, la consulta a un proveedor y la preparación de la respuesta.
+
+El endpoint `GET /health` expone `modules` y `last_task` para los dashboards. Estos datos se obtienen de los eventos operativos más recientes; los identificadores de sesión y traza no se incluyen en esa vista pública. Los errores muestran su tipo, no el contenido de la consulta ni credenciales.
+
+Los dashboards separan el estado operativo en vivo de los informes de benchmark. Los informes de anomalías conservan su fecha de generación y se identifican como históricos cuando tienen más de 24 horas; no deben interpretarse como alertas actuales. Las recomendaciones sobre recuperación reflejan que la búsqueda híbrida y el reranking ya están implementados: los hallazgos deben guiar la revisión de consultas y evidencia, no proponer duplicar esas funciones.
 
 ## Estructura de un payload
 
@@ -85,6 +95,4 @@ Esto hace que la evaluación de relevancia y rendimiento sea formal, reproducibl
 
 ## Recomendación final
 
-El patrón actual deja el proyecto muy alineado con un sistema académico de tipo producción: el agente no solo responde, sino que explica cómo llegó a esa respuesta y qué evidencia utilizó para hacerlo.
-
-Como siguiente refinamiento, se recomienda mantener esta trazabilidad en cada sesión y exportarla a un dashboard o archivo de auditoría para análisis longitudinal del rendimiento.
+La trazabilidad operativa y el progreso de tareas ya se exponen en los dashboards. Para interpretar el rendimiento, conserva los informes anteriores como evidencia histórica y ejecuta nuevamente los benchmarks antes de concluir que una alerta dejó de reproducirse.

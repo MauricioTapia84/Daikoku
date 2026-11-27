@@ -1,9 +1,11 @@
+import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import streamlit as st
 
-from src.dashboard_data import load_dashboard_data
+from src.dashboard_data import load_api_health, load_dashboard_data
 
 
 ROOT = Path(__file__).resolve().parent
@@ -115,9 +117,86 @@ st.sidebar.caption("Ruta")
 route_filter = st.sidebar.multiselect("Ruta", ["local", "externa", "mixta"], default=[])
 result_filter = st.sidebar.multiselect("Resultado", ["con evidencia", "parcial", "sin evidencia"], default=[])
 
-st.sidebar.subheader("Estado de proveedores")
-st.sidebar.caption("Gemini: configuración privada · Wikipedia: servicio complementario")
-st.sidebar.metric("Proveedor activo", str(data.get("provider", "local/fallback")))
+st.sidebar.subheader("Estado en vivo")
+runtime = load_api_health()
+if runtime:
+    st.sidebar.metric("API", str(runtime.get("status", "desconocido")))
+    st.sidebar.caption(f"Backend vectorial: {runtime.get('vector_backend', 'desconocido')}")
+    st.sidebar.caption(f"Proveedor configurado: {os.getenv('DAIKOKU_LLM_PROVIDER', 'local')}")
+    st.sidebar.caption(f"Gemini: {'clave presente' if runtime.get('gemini_configured') else 'sin clave'}")
+    st.sidebar.caption(f"Mistral: {'clave presente' if runtime.get('mistral_configured') else 'sin clave'}")
+    st.sidebar.caption("La clave presente no confirma permisos, facturación ni cuota disponibles.")
+    st.sidebar.caption("Wikipedia se consulta como respaldo cuando la evidencia local no basta.")
+    modules = runtime.get("modules", {})
+    st.sidebar.subheader("Estado de módulos")
+    if modules:
+        for module, detail in sorted(modules.items()):
+            status = str(detail.get("status", "desconocido"))
+            error = f" ({detail['error_type']})" if detail.get("error_type") else ""
+            hint = f" — {detail['error_hint']}" if detail.get("error_hint") else ""
+            message = f"{module}: {status}{error}{hint}"
+            if status == "failed":
+                st.sidebar.error(message)
+            elif status in {"empty", "unconfigured"}:
+                st.sidebar.warning(message)
+            else:
+                st.sidebar.caption(message)
+    else:
+        st.sidebar.caption("Aún no hay resultados recientes de módulos.")
+    last_task = runtime.get("last_task")
+    if last_task:
+        st.sidebar.caption(
+            f"Última tarea ({last_task.get('status', 'desconocido')}): {last_task.get('task', '')}"
+        )
+else:
+    st.sidebar.warning("API no disponible; se muestran las métricas de evidencia guardadas.")
+
+st.divider()
+st.subheader("Hallazgos del benchmark")
+anomaly_summary = anomalies.get("summary", {})
+anomaly_timestamp = anomaly_summary.get("generated_at_utc")
+if anomaly_timestamp:
+    try:
+        parsed_timestamp = datetime.fromisoformat(anomaly_timestamp.replace("Z", "+00:00"))
+    except ValueError:
+        st.warning("La fecha del informe de anomalías no tiene un formato válido.")
+    else:
+        if parsed_timestamp.tzinfo is None:
+            parsed_timestamp = parsed_timestamp.replace(tzinfo=timezone.utc)
+        age_hours = (
+            datetime.now(timezone.utc) - parsed_timestamp.astimezone(timezone.utc)
+        ).total_seconds() / 3600
+        label = (
+            f"Evaluación del {parsed_timestamp.astimezone().strftime('%Y-%m-%d %H:%M %Z')}. "
+            "Los hallazgos son históricos y no equivalen a alertas en vivo."
+            if age_hours > 24
+            else f"Evaluación del {parsed_timestamp.astimezone().strftime('%Y-%m-%d %H:%M %Z')}; "
+            "el estado operativo en vivo se muestra por separado."
+        )
+        st.caption(label)
+else:
+    st.warning("El informe de anomalías no tiene fecha de evaluación.")
+findings = anomalies.get("findings", [])
+if findings:
+    current_recommendations = {
+        "retrieval_miss": "Revisar las consultas y chunks esperados que fallaron; la búsqueda híbrida y el reranking ya están implementados.",
+        "partial_context": "Revisar los casos parciales del benchmark y ajustar chunking o ranking solo si la evidencia lo confirma.",
+    }
+    st.dataframe([
+        {
+            "severidad": item.get("severity", "—"),
+            "categoría": item.get("category", "—"),
+            "hallazgo": item.get("anomaly", "—"),
+            "valor": item.get("count", item.get("value_ms", item.get("node", "—"))),
+            "acción": current_recommendations.get(
+                item.get("anomaly"),
+                item.get("recommendation", "—"),
+            ),
+        }
+        for item in findings
+    ], use_container_width=True)
+else:
+    st.success("El último benchmark no registró hallazgos.")
 
 phase2_runs = data["quality"].get("runs", [])
 if phase2_runs:

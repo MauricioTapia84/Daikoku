@@ -20,7 +20,7 @@ Explicar: la consulta se ejecuta con `DAIKOKU_LLM_PROVIDER=local`, por lo que no
 
 "El flujo LangGraph separa router, tool layer, recuperación local o externa, memoria, observabilidad y finalizer."
 
-Mostrar `docs/diagrama_arquitectura.png` y `docs/diagrama_flujo_rag.png`.
+Mostrar `docs/images/diagrama_arquitectura.png` y `docs/images/diagrama_flujo_rag.png`.
 
 ## 1:45–2:30 — Recuperación y benchmark
 
@@ -37,13 +37,13 @@ No presentar precision/recall como evaluación humana final.
 
 ## 2:30–3:00 — Memoria y traza
 
-Abrir `docs/evidence/demo_ep3.json` o `data/traces/traces.jsonl`.
+Abrir `docs/data/evidence/demo_ep3.json` o `data/traces/traces.jsonl`.
 
 Mostrar `trace_id`, `session_id`, nodos y backend FAISS. Explicar que la demostración generó 9 eventos y 2 chunks de contexto.
 
 ## 3:00–3:45 — Rendimiento y anomalía
 
-Mostrar `docs/evidence/phase4_performance.json`:
+Mostrar `docs/data/evidence/phase4_performance.json`:
 
 - throughput 0.856375 consultas/s
 - end-to-end medio 1167.622322 ms

@@ -1,4 +1,4 @@
-markitdown
+markitdown[docx,pptx,xls,xlsx]
 pypdf
 torch --index-url https://download.pytorch.org/whl/cpu
 sentence-transformers

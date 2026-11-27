@@ -18,7 +18,7 @@ from src.anomaly import (
     rank_anomalies,
 )
 
-EVIDENCE_DIR = ROOT / "docs" / "evidence"
+EVIDENCE_DIR = ROOT / "docs" / "data" / "evidence"
 
 
 def read_json(name):
@@ -89,9 +89,9 @@ def main():
         "medium_count": sum(item["severity"] == "medium" for item in ranked),
         "low_count": sum(item["severity"] == "low" for item in ranked),
         "source_evidence": [
-            "docs/evidence/phase2_metrics.json",
-            "docs/evidence/phase4_performance.json",
-            "docs/evidence/phase5_telemetry.json",
+            "docs/data/evidence/phase2_metrics.json",
+            "docs/data/evidence/phase4_performance.json",
+            "docs/data/evidence/phase5_telemetry.json",
         ],
         "before_after_metrics": before_after,
         "before_after": before_after,

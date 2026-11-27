@@ -59,7 +59,7 @@ def main() -> None:
         ),
     }
 
-    output_dir = ROOT / "docs" / "evidence" / "capturas"
+    output_dir = ROOT / "docs" / "data" / "evidence" / "captures"
     output_dir.mkdir(parents=True, exist_ok=True)
     output = output_dir / "docker_http_evidence.json"
     output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")

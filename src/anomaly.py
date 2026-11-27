@@ -5,6 +5,7 @@ def detect_retrieval_anomalies(error_counts: dict) -> list[dict]:
     findings = []
     retrieval_misses = int(error_counts.get("retrieval_miss", 0))
     partial_context = int(error_counts.get("partial_context", 0))
+    unjudged_context = int(error_counts.get("unjudged_context", 0))
 
     if retrieval_misses:
         findings.append({
@@ -12,7 +13,7 @@ def detect_retrieval_anomalies(error_counts: dict) -> list[dict]:
             "severity": "critical" if retrieval_misses >= 20 else "high",
             "anomaly": "retrieval_miss",
             "count": retrieval_misses,
-            "recommendation": "Implementar búsqueda híbrida, reranking y ampliación del corpus de prueba.",
+            "recommendation": "Revisar las consultas y chunks esperados que fallaron; la búsqueda híbrida y el reranking ya están implementados.",
         })
     if partial_context:
         findings.append({
@@ -20,7 +21,15 @@ def detect_retrieval_anomalies(error_counts: dict) -> list[dict]:
             "severity": "high" if partial_context >= 10 else "medium",
             "anomaly": "partial_context",
             "count": partial_context,
-            "recommendation": "Aumentar precisión del chunking, metadata y grader de evidencia suficiente.",
+            "recommendation": "Revisar los casos parciales del benchmark y ajustar chunking o ranking solo si la evidencia lo confirma.",
+        })
+    if unjudged_context:
+        findings.append({
+            "category": "retrieval",
+            "severity": "medium",
+            "anomaly": "unjudged_context",
+            "count": unjudged_context,
+            "recommendation": "Ampliar las etiquetas del ground truth antes de interpretar estos fragmentos como falsos positivos.",
         })
     return findings
 

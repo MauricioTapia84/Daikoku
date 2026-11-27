@@ -6,7 +6,8 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "docs" / "evidence" / "capturas"
+OUTPUT = ROOT / "docs" / "images" / "captures"
+EVIDENCE = ROOT / "docs" / "data" / "evidence" / "captures"
 
 
 async def capture_page(browser, name: str, url: str, viewport: dict) -> dict:
@@ -28,6 +29,7 @@ async def capture_page(browser, name: str, url: str, viewport: dict) -> dict:
 
 async def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
+    EVIDENCE.mkdir(parents=True, exist_ok=True)
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(headless=True)
         captures = []
@@ -63,7 +65,7 @@ async def main() -> None:
         "captures": captures,
         "cdn_blocked": cdn_result,
     }
-    evidence = OUTPUT / "ui_evidence.json"
+    evidence = EVIDENCE / "ui_evidence.json"
     evidence.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({
         "evidence": str(evidence.relative_to(ROOT)),

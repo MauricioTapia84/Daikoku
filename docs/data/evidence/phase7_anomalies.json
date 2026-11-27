@@ -7,9 +7,9 @@
     "medium_count": 0,
     "low_count": 0,
     "source_evidence": [
-      "docs/evidence/phase2_metrics.json",
-      "docs/evidence/phase4_performance.json",
-      "docs/evidence/phase5_telemetry.json"
+      "docs/data/evidence/phase2_metrics.json",
+      "docs/data/evidence/phase4_performance.json",
+      "docs/data/evidence/phase5_telemetry.json"
     ],
     "before_after_metrics": {
       "precision_at_3": {

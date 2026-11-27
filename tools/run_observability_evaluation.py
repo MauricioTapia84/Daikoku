@@ -10,14 +10,14 @@ from src.observability_integrations import export_integration_evaluation
 
 
 def main() -> None:
-    output = ROOT / "docs" / "evidence"
+    output = ROOT / "docs" / "data" / "evidence"
     payload = export_integration_evaluation(output)
     print(json.dumps({
         "generated_at_utc": payload["generated_at_utc"],
         "local_exporter_enabled": payload["status"]["local_exporter"]["enabled"],
         "langsmith_enabled": payload["status"]["langsmith"]["enabled"],
         "langfuse_enabled": payload["status"]["langfuse"]["enabled"],
-        "evidence": "docs/evidence/observability_integrations.json",
+        "evidence": "docs/data/evidence/observability_integrations.json",
     }, ensure_ascii=False, indent=2))
 
 

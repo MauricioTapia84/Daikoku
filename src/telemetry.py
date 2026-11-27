@@ -92,3 +92,43 @@ class TraceStore:
             "trace_count": len(trace_ids),
             "jsonl_path": str(self.jsonl_path),
         }
+
+    def operational_status(self) -> dict:
+        modules = {}
+        latest_task = None
+        if not self.jsonl_path.exists():
+            return {"modules": modules, "last_task": latest_task}
+
+        with self.jsonl_path.open("rb") as handle:
+            handle.seek(0, 2)
+            file_size = handle.tell()
+            handle.seek(max(0, file_size - 512 * 1024))
+            recent_lines = handle.read().decode("utf-8", errors="replace").splitlines()[-500:]
+
+        for line in recent_lines:
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            event = record.get("event")
+            if event == "module_status":
+                module = str(record.get("module", "") or "")
+                if module:
+                    modules[module] = {
+                        "status": str(record.get("status", "unknown")),
+                        "updated_at": record.get("timestamp_utc", ""),
+                        "error_type": record.get("error_type"),
+                        "error_hint": record.get("error_hint"),
+                    }
+            elif event in {"task_progress", "task_completed", "task_failed"}:
+                status = {
+                    "task_progress": "in_progress",
+                    "task_completed": "completed",
+                    "task_failed": "failed",
+                }[event]
+                latest_task = {
+                    "task": str(record.get("task", "") or ""),
+                    "status": status,
+                    "updated_at": record.get("timestamp_utc", ""),
+                }
+        return {"modules": modules, "last_task": latest_task}

@@ -16,7 +16,7 @@ from src.security_redteam import (
     security_ontology,
 )
 
-EVIDENCE_DIR = ROOT / "docs" / "evidence"
+EVIDENCE_DIR = ROOT / "docs" / "data" / "evidence"
 
 
 def main() -> None:
@@ -91,7 +91,7 @@ def main() -> None:
         "cases": len(results),
         "blocked": payload["pre_post"]["post"]["blocked_cases"],
         "audit_valid": posture["valid"],
-        "evidence": "docs/evidence/phase14_red_blue.json",
+        "evidence": "docs/data/evidence/phase14_red_blue.json",
     }, ensure_ascii=False, indent=2))
 
 

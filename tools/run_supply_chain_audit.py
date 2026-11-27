@@ -55,7 +55,7 @@ def main() -> None:
         ],
     }
 
-    output = ROOT / "docs" / "evidence" / "supply_chain_audit.json"
+    output = ROOT / "docs" / "data" / "evidence" / "supply_chain_audit.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 

@@ -27,6 +27,6 @@ foreach ($image in $images) {
     commit = $commit
     tag = $Tag
     images = $images | ForEach-Object { "${_}:${Tag}" }
-} | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 (Join-Path $PSScriptRoot "..\docs\evidence\release_manifest.json")
+} | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 (Join-Path $PSScriptRoot "..\docs\data\evidence\release_manifest.json")
 
 Write-Output "Release creado y etiquetado: $Tag"

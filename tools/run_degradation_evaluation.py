@@ -55,7 +55,7 @@ def main() -> None:
         },
     }
 
-    output = ROOT / "docs" / "evidence" / "phase11_degradation.json"
+    output = ROOT / "docs" / "data" / "evidence" / "phase11_degradation.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({"evidence": str(output.relative_to(ROOT)), "cases": len(cases), "status": "degraded_but_operational"}, ensure_ascii=False, indent=2))

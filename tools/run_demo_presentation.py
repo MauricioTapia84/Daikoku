@@ -53,7 +53,7 @@ def main() -> None:
         "safety": "No se incluyen claves ni datos personales.",
     }
 
-    output_dir = ROOT / "docs" / "evidence"
+    output_dir = ROOT / "docs" / "data" / "evidence"
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / "demo_ep3.json"
     output_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -21,13 +21,27 @@ from src.quality import (
 )
 from src.retrieval import VectorStore
 
-DATASET_PATH = ROOT / "docs" / "evaluation_dataset.json"
-OUTPUT_DIR = ROOT / "docs" / "evidence"
+DATASET_PATH = ROOT / "docs" / "data" / "evaluation_dataset.json"
+OUTPUT_DIR = ROOT / "docs" / "data" / "evidence"
 
 
 def chunk_identity(result):
     metadata = result.get("metadata", {})
     return (metadata.get("source", "unknown"), metadata.get("chunk_id", 0))
+
+
+def classify_retrieval(relevant_ids, retrieved_ids):
+    if not relevant_ids:
+        return "false_positive_context" if retrieved_ids else "no_evidence"
+
+    retrieved_relevant = set(relevant_ids) & set(retrieved_ids)
+    if not retrieved_relevant:
+        return "retrieval_miss"
+    if len(retrieved_relevant) < len(relevant_ids):
+        return "partial_context"
+    if set(retrieved_ids) - set(relevant_ids):
+        return "unjudged_context"
+    return "none"
 
 
 def main():
@@ -42,7 +56,14 @@ def main():
 
     repetitions = []
     query_rows = []
-    error_counts = {"none": 0, "missing_evidence": 0, "partial_context": 0, "retrieval_miss": 0}
+    error_counts = {
+        "none": 0,
+        "no_evidence": 0,
+        "false_positive_context": 0,
+        "unjudged_context": 0,
+        "partial_context": 0,
+        "retrieval_miss": 0,
+    }
 
     for run_number in range(1, 6):
         run_responses = []
@@ -75,14 +96,7 @@ def main():
             )
             expected_coverage = coverage(context_text, item["expected_response_terms"])
 
-            if not item["relevant_chunks"]:
-                error_category = "missing_evidence" if not results else "partial_context"
-            elif recall == 0:
-                error_category = "retrieval_miss"
-            elif recall < 1 or precision < 1:
-                error_category = "partial_context"
-            else:
-                error_category = "none"
+            error_category = classify_retrieval(relevant_ids, retrieved_ids)
             error_counts[error_category] += 1
 
             row = {

@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT))
 from src.agente import DaikokuAgent
 from src.resilience import CircuitBreaker, ExecutionGuard, retry_with_backoff
 
-OUTPUT_DIR = ROOT / "docs" / "evidence"
+OUTPUT_DIR = ROOT / "docs" / "data" / "evidence"
 
 
 def main():

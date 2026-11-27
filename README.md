@@ -4,7 +4,7 @@
 
 La versión local incluye flujo RAG con LangGraph, memoria SQLite, FastAPI/SSE, MCP read-only, dashboards Streamlit/HTML y despliegue Docker reproducible.
 
-El rebuild final dejó los cinco servicios activos y sanos. Los endpoints HTTP locales fueron verificados: Gradio `7860`, API `8000`, Streamlit `8501` y dashboard HTML `8080`. El dashboard HTML incluye descarga JSON/CSV, filtros, estados vacío/error/loading y fallback sin CDN.
+El rebuild final dejó los cinco servicios activos y sanos. Los endpoints HTTP locales fueron verificados: Gradio `7860`, API `8000`, Streamlit `8501` y dashboard HTML `8080`. Streamlit y el dashboard HTML muestran el estado de salud de la API y la configuración de proveedores sin revelar claves; el dashboard HTML conserva descarga JSON/CSV, filtros y fallback sin CDN.
 
 Validación local:
 
@@ -14,9 +14,11 @@ docker compose up -d --build
 python -m unittest tests.test_daikoku -q
 ```
 
-Resultado principal: 80 pruebas OK. Evidencia: `docs/evidence/capturas/docker_http_evidence.json` y `docs/evidence/capturas/ui_evidence.json`.
+Resultado de la última suite: 97 pruebas OK. Evidencia HTTP/UI: `docs/data/evidence/captures/docker_http_evidence.json` y `docs/data/evidence/captures/ui_evidence.json`.
 
 Pendientes externos: acceso real exitoso a Gemini/Mistral, revocación confirmada, video final y firma institucional.
+
+La documentación está ordenada por tipo de archivo en [docs/README.md](docs/README.md).
 
 ---
 
@@ -121,6 +123,8 @@ La capa de recuperación obtiene documentos o fragmentos relevantes. Existen dos
 - local: material documentado que ya ha sido ingestado
 - externo: información complementaria, en este caso desde Wikipedia
 
+Los documentos cargados se extraen e indexan antes de responder, y sus fragmentos se incluyen directamente en la consulta del mismo turno. Si la evidencia local no alcanza el umbral de relevancia, el agente consulta Wikipedia en español y luego en inglés, identificándose con un `User-Agent`; Gemini o Mistral solo se intentan si están configurados con sus claves.
+
 ### Memory
 
 La memoria es la capa que preserva el hilo de la conversación. Tiene dos niveles:
@@ -177,7 +181,7 @@ Además, el sistema dispone de:
 El usuario puede:
 
 - añadir documentos al sistema mediante la API del agente
-- usar la interfaz Gradio e ingresar contenido adicional por línea
+- usar la interfaz Gradio, pegar texto adicional o subir documentos académicos
 - invocar `agent.ingest_file()` o `agent.ingest_files()` desde código
 
 ### 2. Recuperación local
@@ -366,7 +370,7 @@ Estas comparaciones permiten medir calidad, latencia y estabilidad del índice c
 
 El flujo del agente registra trazas por sesión mediante `trace_id` y `session_id`, junto con eventos en cada nodo del grafo. Esto permite verificar la ruta elegida por el router, la fuente del contexto, la memoria usada y la respuesta final generada.
 
-La documentación de observabilidad se encuentra en [docs/observabilidad_produccion.md](docs/observabilidad_produccion.md).
+La documentación de observabilidad se encuentra en [docs/markdown/observabilidad_produccion.md](docs/markdown/observabilidad_produccion.md).
 
 ### Casos validados
 
@@ -444,7 +448,7 @@ El proyecto está estructurado en capas funcionales:
 El usuario puede:
 
 - añadir documentos al sistema mediante la API del agente
-- usar la interfaz Gradio e ingresar contenido adicional por línea
+- usar la interfaz Gradio, pegar texto adicional o subir documentos académicos
 - invocar `agent.ingest_file()` o `agent.ingest_files()` desde código
 
 ### 2. Recuperación local
@@ -652,7 +656,7 @@ El proyecto usa:
 - `markitdown`
 - `pypdf`
 - `sentence-transformers`
-- `pytest`/`unittest` para validaciones
+- `unittest` para validaciones
 
 La lista completa puede verse en [requirements.txt](requirements.txt).
 
@@ -667,104 +671,85 @@ git clone <url-del-repositorio>
 cd Daikoku
 ```
 
-### 2. Crear entorno virtual
+### 2. Preparar el entorno local
 
-En Windows PowerShell:
+El proyecto y CI usan Python 3.12. En Windows PowerShell, desde la raíz:
 
 ```powershell
-python -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Si aparece este error:
-
-```powershell
-No se puede cargar el archivo ...\Activate.ps1 porque la ejecución de scripts está deshabilitada en este sistema
-```
-
-significa que la política de ejecución de PowerShell está bloqueando scripts. Para activar el entorno solo para la sesión actual, ejecuta:
+Si PowerShell bloquea la activación, permite scripts solo en la terminal actual y vuelve a activarlo:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ```
 
-Esto permite ejecutar scripts temporalmente sin cambiar la política global del sistema.
-
-En Linux/macOS:
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-```
-
-### 3. Instalar dependencias
-
-En la mayoría de entornos Windows, la forma más fiable es usar el intérprete de Python del entorno virtual en lugar de invocar `pip.exe` directamente:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-Esto evita bloqueos de seguridad asociados a `pip.exe` en sistemas con políticas de aplicación o AppLocker.
-
-> En algunos entornos Windows puede requerirse instalar con permisos adicionales o usar la ruta del ejecutable de Python del sistema. El proyecto fue validado en un entorno con Python 3.14.
-
-### 4. Solución rápida para errores de seguridad en Windows
-
-Si aparece este mensaje:
-
-```powershell
-Error al ejecutar el programa 'pip.exe': Una directiva de Control de aplicaciones bloqueó este archivo
-```
-
-la causa es la política de seguridad del equipo, no el proyecto. La solución recomendada es usar el intérprete de Python como referencia:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-Si además se bloquea la activación del entorno:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
-```
+`.env.example` usa el proveedor local para que el stack funcione sin credenciales externas. Completa las claves solo si vas a probar Gemini o Mistral. Mantén `.env` privado: está excluido de Git.
 
 ---
 
-## Ejecución del proyecto
+## Ejecución y validación
 
-### Ejecutar la interfaz Gradio
+### Stack completo con Docker (recomendado)
 
-```bash
+Docker Compose usa `.env`; créalo desde `.env.example` antes de iniciar el stack si aún no existe.
+
+```powershell
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+```
+
+Interfaces disponibles:
+
+- Gradio: <http://localhost:7860>
+- API y Swagger: <http://localhost:8000/docs>
+- API health: <http://localhost:8000/health>
+- Dashboard Streamlit: <http://localhost:8501>
+- Dashboard web: <http://localhost:8080>
+- MCP: proceso stdio, no tiene página HTTP.
+
+Ver logs o detener los servicios:
+
+```powershell
+docker compose logs -f
+docker compose down
+```
+
+`docker compose down` conserva los volúmenes de sesión y trazas. No uses `docker compose down -v` salvo que quieras eliminar esos datos.
+
+### Ejecutar solo la interfaz Gradio sin Docker
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+$env:DAIKOKU_LLM_PROVIDER = "local"
 python main.py
 ```
 
-o, si estás usando el entorno virtual creado manualmente:
+Abre <http://localhost:7860>. En la interfaz puedes pegar texto académico o adjuntar varios archivos PDF, DOCX, Markdown, TXT, RST, CSV, XLSX, XLS y PPTX (máximo 20 MB por archivo); escribe la consulta y envíala para indexar el material y preguntarlo. Detén el servidor con `Ctrl+C`.
+
+La API y el dashboard también pueden ejecutarse individualmente en terminales separadas:
 
 ```powershell
-.\.venv\Scripts\python.exe main.py
+uvicorn api:app --reload
+streamlit run dashboard.py --server.address=0.0.0.0 --server.port=8501
 ```
 
-Esto levantará la interfaz del agente en el navegador. El usuario podrá:
+### Pruebas y demo de extremo a extremo
 
-- escribir preguntas
-- añadir documentos o fragmentos adicionales
-- interactuar con el sistema en una sesión compartida
-
-### Ejecutar pruebas
-
-```bash
+```powershell
 python -m unittest tests.test_daikoku -q
+python -m unittest tests.test_daikoku.TestDaikoku.test_agent_answer -v
+python tools/run_demo_presentation.py
 ```
 
-o:
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest tests.test_daikoku -q
-```
+La demo usa el proveedor local, prueba una consulta con documentos de muestra y exporta respuesta, historial y traza a `docs/data/evidence/demo_ep3.json`.
 
 ---
 
@@ -905,9 +890,11 @@ Valores admitidos para `DAIKOKU_LLM_PROVIDER`:
 
 - `mistral`: intenta usar Mistral primero.
 - `gemini`: intenta usar Gemini primero.
-- `local`: no llama proveedores externos y usa evidencia local.
+- `local`: presenta evidencia local en español cuando coincide suficientemente; si no coincide o la pregunta está en español y la evidencia recuperada está predominantemente en inglés, intenta traducir el fragmento coincidente con Gemini o Mistral cuando están configurados. Si no puede traducirlo, se abstiene en español en lugar de devolverlo en inglés. La ruta del agente también busca en Wikipedia cuando los documentos no aportan contexto suficiente.
 
-Si el proveedor seleccionado falla, el sistema intenta Gemini cuando está disponible y después usa la generación local basada en evidencia.
+Si el proveedor seleccionado falla, el sistema intenta Gemini cuando está disponible y después usa la generación local basada en evidencia. Sin claves de API, el modo local no puede llamar a Gemini ni Mistral; la recuperación externa disponible es Wikipedia.
+Para Gemini y Mistral, `DAIKOKU_MAX_OUTPUT_TOKENS` configura el máximo de tokens generados (por defecto `512`, rango `1`–`8192`). El modo local no requiere un modelo, pero puede usar esos proveedores para responder cuando la evidencia es insuficiente o traducir al español evidencia coincidente que esté en inglés. La calidad también depende de que la evidencia recuperada responda directamente la consulta.
+Las llamadas externas tienen un timeout configurable con `DAIKOKU_PROVIDER_TIMEOUT_MS` (por defecto `2000` ms, rango `250`–`60000`) y no reintentan la misma generación; ante un error o timeout, se usa Gemini como alternativa si está disponible y, finalmente, el modo local. El chat muestra el paso activo de validación, extracción de archivos, búsqueda local/externa, memoria y generación.
 
 Comandos PowerShell:
 
@@ -951,7 +938,6 @@ Entre mejoras futuras destacan:
 
 - persistencia de historial en SQLite o archivos JSON
 - integración con OpenAI, Azure OpenAI, GitHub Models u otros proveedores
-- soporte más completo para PDFs, Word y Excel
 - carga de múltiples documentos desde una carpeta
 - mejoras en la limpieza y chunking de textos largos
 - despliegue web con FastAPI o Streamlit
@@ -960,7 +946,7 @@ Entre mejoras futuras destacan:
 
 ## Validación
 
-El proyecto cuenta con 80 pruebas funcionales en:
+El proyecto cuenta con 97 pruebas funcionales en:
 
 - `tests/test_daikoku.py`
 

@@ -1,0 +1,434 @@
+{
+  "summary": {
+    "generated_at_utc": "2026-11-26T20:02:49.019551+00:00",
+    "backend": "faiss",
+    "query_count": 8,
+    "execution_count": 40,
+    "throughput_queries_per_second": 4.958886,
+    "elapsed_suite_seconds": 8.066328,
+    "ingestion_latency": {
+      "count": 5,
+      "mean_ms": 7.72836,
+      "median_ms": 1.5617,
+      "p95_ms": 2.0711,
+      "min_ms": 1.1408,
+      "max_ms": 32.6805
+    },
+    "index_latency": {
+      "count": 1,
+      "mean_ms": 1.6165,
+      "median_ms": 1.6165,
+      "p95_ms": 1.6165,
+      "min_ms": 1.6165,
+      "max_ms": 1.6165
+    },
+    "retrieval_latency": {
+      "count": 40,
+      "mean_ms": 0.421468,
+      "median_ms": 0.35375,
+      "p95_ms": 0.6146,
+      "min_ms": 0.2772,
+      "max_ms": 1.8532
+    },
+    "end_to_end_latency": {
+      "count": 40,
+      "mean_ms": 201.205835,
+      "median_ms": 182.7618,
+      "p95_ms": 311.5945,
+      "min_ms": 151.7932,
+      "max_ms": 464.4
+    },
+    "node_latency_available": true,
+    "node_latency": {
+      "router": {
+        "count": 40,
+        "mean_ms": 7.94235,
+        "median_ms": 4.70285,
+        "p95_ms": 9.4203,
+        "min_ms": 2.0907,
+        "max_ms": 142.9991
+      },
+      "tool_layer": {
+        "count": 40,
+        "mean_ms": 4.732403,
+        "median_ms": 4.46055,
+        "p95_ms": 6.9967,
+        "min_ms": 3.5863,
+        "max_ms": 8.612
+      },
+      "retrieve_context": {
+        "count": 40,
+        "mean_ms": 5.579028,
+        "median_ms": 5.23545,
+        "p95_ms": 7.402,
+        "min_ms": 4.0247,
+        "max_ms": 12.9854
+      },
+      "memory": {
+        "count": 40,
+        "mean_ms": 38.113155,
+        "median_ms": 28.76805,
+        "p95_ms": 68.6957,
+        "min_ms": 21.0848,
+        "max_ms": 186.3306
+      },
+      "observability": {
+        "count": 40,
+        "mean_ms": 2.67268,
+        "median_ms": 2.4976,
+        "p95_ms": 4.5042,
+        "min_ms": 1.7944,
+        "max_ms": 5.7354
+      },
+      "finalizer": {
+        "count": 40,
+        "mean_ms": 79.583277,
+        "median_ms": 70.7849,
+        "p95_ms": 107.8956,
+        "min_ms": 60.1798,
+        "max_ms": 196.1972
+      }
+    },
+    "process_resources_start": {
+      "timestamp_utc": "2026-11-26T20:02:48.981183+00:00",
+      "pid": 5052,
+      "rss_mb": 547.058594,
+      "cpu_percent": 0.0,
+      "threads": 26
+    },
+    "process_resources_end": {
+      "timestamp_utc": "2026-11-26T20:02:48.990415+00:00",
+      "pid": 5052,
+      "rss_mb": 547.546875,
+      "cpu_percent": 0.0,
+      "threads": 26
+    },
+    "gpu_resources": {
+      "enabled": false,
+      "source": "none",
+      "devices": []
+    }
+  },
+  "executions": [
+    {
+      "run": 1,
+      "id": "q1",
+      "retrieval_latency_ms": 0.5085,
+      "end_to_end_latency_ms": 207.7967,
+      "retrieved_count": 3,
+      "answer_length": 337
+    },
+    {
+      "run": 1,
+      "id": "q2",
+      "retrieval_latency_ms": 0.2826,
+      "end_to_end_latency_ms": 152.8375,
+      "retrieved_count": 3,
+      "answer_length": 271
+    },
+    {
+      "run": 1,
+      "id": "q3",
+      "retrieval_latency_ms": 0.3441,
+      "end_to_end_latency_ms": 151.7932,
+      "retrieved_count": 3,
+      "answer_length": 413
+    },
+    {
+      "run": 1,
+      "id": "q4",
+      "retrieval_latency_ms": 0.3278,
+      "end_to_end_latency_ms": 180.513,
+      "retrieved_count": 3,
+      "answer_length": 301
+    },
+    {
+      "run": 1,
+      "id": "q5",
+      "retrieval_latency_ms": 0.2772,
+      "end_to_end_latency_ms": 160.1283,
+      "retrieved_count": 3,
+      "answer_length": 195
+    },
+    {
+      "run": 1,
+      "id": "q6",
+      "retrieval_latency_ms": 0.3569,
+      "end_to_end_latency_ms": 157.4537,
+      "retrieved_count": 3,
+      "answer_length": 191
+    },
+    {
+      "run": 1,
+      "id": "q7",
+      "retrieval_latency_ms": 0.3489,
+      "end_to_end_latency_ms": 160.9988,
+      "retrieved_count": 3,
+      "answer_length": 283
+    },
+    {
+      "run": 1,
+      "id": "q8",
+      "retrieval_latency_ms": 0.3267,
+      "end_to_end_latency_ms": 208.3259,
+      "retrieved_count": 3,
+      "answer_length": 288
+    },
+    {
+      "run": 2,
+      "id": "q1",
+      "retrieval_latency_ms": 0.2962,
+      "end_to_end_latency_ms": 311.5945,
+      "retrieved_count": 3,
+      "answer_length": 337
+    },
+    {
+      "run": 2,
+      "id": "q2",
+      "retrieval_latency_ms": 0.3137,
+      "end_to_end_latency_ms": 163.9113,
+      "retrieved_count": 3,
+      "answer_length": 271
+    },
+    {
+      "run": 2,
+      "id": "q3",
+      "retrieval_latency_ms": 0.3608,
+      "end_to_end_latency_ms": 162.1711,
+      "retrieved_count": 3,
+      "answer_length": 413
+    },
+    {
+      "run": 2,
+      "id": "q4",
+      "retrieval_latency_ms": 0.3673,
+      "end_to_end_latency_ms": 464.4,
+      "retrieved_count": 3,
+      "answer_length": 301
+    },
+    {
+      "run": 2,
+      "id": "q5",
+      "retrieval_latency_ms": 0.3118,
+      "end_to_end_latency_ms": 267.3577,
+      "retrieved_count": 3,
+      "answer_length": 195
+    },
+    {
+      "run": 2,
+      "id": "q6",
+      "retrieval_latency_ms": 0.6146,
+      "end_to_end_latency_ms": 322.5577,
+      "retrieved_count": 3,
+      "answer_length": 191
+    },
+    {
+      "run": 2,
+      "id": "q7",
+      "retrieval_latency_ms": 0.3677,
+      "end_to_end_latency_ms": 229.4275,
+      "retrieved_count": 3,
+      "answer_length": 283
+    },
+    {
+      "run": 2,
+      "id": "q8",
+      "retrieval_latency_ms": 0.3361,
+      "end_to_end_latency_ms": 195.0735,
+      "retrieved_count": 3,
+      "answer_length": 288
+    },
+    {
+      "run": 3,
+      "id": "q1",
+      "retrieval_latency_ms": 0.3325,
+      "end_to_end_latency_ms": 225.808,
+      "retrieved_count": 3,
+      "answer_length": 337
+    },
+    {
+      "run": 3,
+      "id": "q2",
+      "retrieval_latency_ms": 1.8532,
+      "end_to_end_latency_ms": 234.339,
+      "retrieved_count": 3,
+      "answer_length": 271
+    },
+    {
+      "run": 3,
+      "id": "q3",
+      "retrieval_latency_ms": 0.5344,
+      "end_to_end_latency_ms": 186.0534,
+      "retrieved_count": 3,
+      "answer_length": 413
+    },
+    {
+      "run": 3,
+      "id": "q4",
+      "retrieval_latency_ms": 0.3536,
+      "end_to_end_latency_ms": 211.6046,
+      "retrieved_count": 3,
+      "answer_length": 301
+    },
+    {
+      "run": 3,
+      "id": "q5",
+      "retrieval_latency_ms": 0.3423,
+      "end_to_end_latency_ms": 159.9432,
+      "retrieved_count": 3,
+      "answer_length": 195
+    },
+    {
+      "run": 3,
+      "id": "q6",
+      "retrieval_latency_ms": 0.3401,
+      "end_to_end_latency_ms": 226.8916,
+      "retrieved_count": 3,
+      "answer_length": 191
+    },
+    {
+      "run": 3,
+      "id": "q7",
+      "retrieval_latency_ms": 0.3295,
+      "end_to_end_latency_ms": 184.0243,
+      "retrieved_count": 3,
+      "answer_length": 283
+    },
+    {
+      "run": 3,
+      "id": "q8",
+      "retrieval_latency_ms": 0.4591,
+      "end_to_end_latency_ms": 164.9619,
+      "retrieved_count": 3,
+      "answer_length": 288
+    },
+    {
+      "run": 4,
+      "id": "q1",
+      "retrieval_latency_ms": 0.3513,
+      "end_to_end_latency_ms": 185.4422,
+      "retrieved_count": 3,
+      "answer_length": 337
+    },
+    {
+      "run": 4,
+      "id": "q2",
+      "retrieval_latency_ms": 0.4522,
+      "end_to_end_latency_ms": 211.7723,
+      "retrieved_count": 3,
+      "answer_length": 271
+    },
+    {
+      "run": 4,
+      "id": "q3",
+      "retrieval_latency_ms": 0.436,
+      "end_to_end_latency_ms": 159.56,
+      "retrieved_count": 3,
+      "answer_length": 413
+    },
+    {
+      "run": 4,
+      "id": "q4",
+      "retrieval_latency_ms": 0.3129,
+      "end_to_end_latency_ms": 174.291,
+      "retrieved_count": 3,
+      "answer_length": 301
+    },
+    {
+      "run": 4,
+      "id": "q5",
+      "retrieval_latency_ms": 0.3208,
+      "end_to_end_latency_ms": 166.5748,
+      "retrieved_count": 3,
+      "answer_length": 195
+    },
+    {
+      "run": 4,
+      "id": "q6",
+      "retrieval_latency_ms": 0.3609,
+      "end_to_end_latency_ms": 180.249,
+      "retrieved_count": 3,
+      "answer_length": 191
+    },
+    {
+      "run": 4,
+      "id": "q7",
+      "retrieval_latency_ms": 0.4982,
+      "end_to_end_latency_ms": 233.3607,
+      "retrieved_count": 3,
+      "answer_length": 283
+    },
+    {
+      "run": 4,
+      "id": "q8",
+      "retrieval_latency_ms": 0.3988,
+      "end_to_end_latency_ms": 167.5721,
+      "retrieved_count": 3,
+      "answer_length": 288
+    },
+    {
+      "run": 5,
+      "id": "q1",
+      "retrieval_latency_ms": 0.3541,
+      "end_to_end_latency_ms": 178.5654,
+      "retrieved_count": 3,
+      "answer_length": 337
+    },
+    {
+      "run": 5,
+      "id": "q2",
+      "retrieval_latency_ms": 0.3539,
+      "end_to_end_latency_ms": 184.5922,
+      "retrieved_count": 3,
+      "answer_length": 271
+    },
+    {
+      "run": 5,
+      "id": "q3",
+      "retrieval_latency_ms": 0.6875,
+      "end_to_end_latency_ms": 242.3326,
+      "retrieved_count": 3,
+      "answer_length": 413
+    },
+    {
+      "run": 5,
+      "id": "q4",
+      "retrieval_latency_ms": 0.3518,
+      "end_to_end_latency_ms": 188.2214,
+      "retrieved_count": 3,
+      "answer_length": 301
+    },
+    {
+      "run": 5,
+      "id": "q5",
+      "retrieval_latency_ms": 0.3157,
+      "end_to_end_latency_ms": 164.0429,
+      "retrieved_count": 3,
+      "answer_length": 195
+    },
+    {
+      "run": 5,
+      "id": "q6",
+      "retrieval_latency_ms": 0.422,
+      "end_to_end_latency_ms": 167.7711,
+      "retrieved_count": 3,
+      "answer_length": 191
+    },
+    {
+      "run": 5,
+      "id": "q7",
+      "retrieval_latency_ms": 0.3992,
+      "end_to_end_latency_ms": 181.4993,
+      "retrieved_count": 3,
+      "answer_length": 283
+    },
+    {
+      "run": 5,
+      "id": "q8",
+      "retrieval_latency_ms": 0.5578,
+      "end_to_end_latency_ms": 172.42,
+      "retrieved_count": 3,
+      "answer_length": 288
+    }
+  ]
+}

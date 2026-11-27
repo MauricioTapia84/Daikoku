@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT))
 
 from src.agente import DaikokuAgent
 
-OUTPUT_DIR = ROOT / "docs" / "evidence"
+OUTPUT_DIR = ROOT / "docs" / "data" / "evidence"
 
 
 def main():

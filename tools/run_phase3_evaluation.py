@@ -10,8 +10,8 @@ sys.path.insert(0, str(ROOT))
 from src.generacion import generate_answer_with_citations
 from src.quality import coverage, evaluate_claim_support, is_evasive_answer
 
-DATASET_PATH = ROOT / "docs" / "evaluation_dataset.json"
-OUTPUT_DIR = ROOT / "docs" / "evidence"
+DATASET_PATH = ROOT / "docs" / "data" / "evaluation_dataset.json"
+OUTPUT_DIR = ROOT / "docs" / "data" / "evidence"
 
 
 def main():

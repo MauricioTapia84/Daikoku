@@ -10,8 +10,8 @@ sys.path.insert(0, str(ROOT))
 
 from src.retrieval import VectorStore
 
-DATASET_PATH = ROOT / "docs" / "evaluation_dataset.json"
-OUTPUT_DIR = ROOT / "docs" / "evidence"
+DATASET_PATH = ROOT / "docs" / "data" / "evaluation_dataset.json"
+OUTPUT_DIR = ROOT / "docs" / "data" / "evidence"
 
 
 def dcg(relevances):
