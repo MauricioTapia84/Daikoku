@@ -1,85 +1,86 @@
-# Prompt maestro — Presentación PowerPoint EP3 de Daikoku
+# Prompt maestro para preparar la presentación EP3 de Daikoku
 
-Copia este prompt en la herramienta de generación de presentaciones y adjunta, como fuente prioritaria:
+Usa este prompt para generar la estructura visual y técnica de las diapositivas. Adjunta únicamente artefactos revisados. No compartas `.env`, claves, tokens, trazas sensibles, datos personales ni documentos privados.
 
-1. `informe_tecnico_final.md`
-2. `guion_presentacion_ep3.md`
-3. `checklist_evaluacion_progreso.md`
-4. `docs/data/evidence/phase2_metrics.json`
-5. `docs/data/evidence/phase4_performance.json`
-6. `docs/data/evidence/phase7_anomalies.json`
-7. `docs/data/evidence/phase14_red_blue.json`
-8. `docs/data/evidence/demo_ep3.json`
-9. `docs/images/diagrama_arquitectura.png` y `docs/images/diagrama_flujo_rag.png`, si están disponibles.
+---
 
-## Prompt listo para copiar
+## Prompt
 
-```text
-Actúa como diseñador de presentaciones académicas y comunicador técnico. Crea una presentación PowerPoint editable (.pptx) para la Entrega 3 (EP3) del proyecto Daikoku. La presentación debe estar en español y durar como máximo 7 minutos, más preguntas.
+Prepara en español una presentación académica sobre Daikoku, un prototipo local de asistente RAG para consulta de documentos académicos. El público son docentes evaluadores y compañeros con distintos niveles de conocimiento técnico. La exposición debe durar **10 minutos**, seguida por **10 minutos de preguntas** según la pauta EP3.
 
-FUENTES Y VERACIDAD
-- Usa como fuentes principales los archivos adjuntos: informe_tecnico_final.md, guion_presentacion_ep3.md, checklist_evaluacion_progreso.md y las evidencias JSON mencionadas.
-- Si dos fuentes discrepan, prioriza el artefacto de evidencia más reciente y deja explícita la discrepancia; nunca inventes una cifra o estado.
-- No atribuyas a Ollama, Mistral o Gemini una respuesta que no esté registrada como éxito real del proveedor.
-- Distingue claramente: (a) servicio/API saludable, (b) proveedor configurado, (c) último resultado registrado del proveedor, y (d) benchmark histórico.
-- No afirmes que la app está lista para producción pública, que es multiusuario segura, que tiene evaluación humana formal ni que está certificada.
-- No incluyas claves, tokens, contenido de .env, información personal, logs con secretos ni capturas que los contengan.
-- Presenta las cifras con su fecha, dataset y alcance. Aclara que las métricas automáticas no reemplazan la revisión humana.
+### Fuentes que se deben contrastar
 
-CONTEXTO ACTUAL DEL PROYECTO
-Daikoku es un asistente académico RAG que prioriza documentos cargados por el usuario, conserva referencias documentales, utiliza LangGraph para orquestar recuperación, memoria y finalización, y puede complementar con Wikipedia cuando falta evidencia local.
-El modelo principal configurado es Ollama con qwen3:4b; Mistral está configurado como respaldo. El contenedor Ollama y el modelo estaban disponibles después del rebuild, pero la última generación de Ollama registrada antes de ese rebuild agotó un timeout de 120 segundos. Mistral falló en su última solicitud registrada con HTTP 402 PaymentRequired. Gemini es un estado histórico, no el proveedor activo. No presentes esos proveedores como operativos sin una nueva inferencia comprobada.
-El índice de documentos cargados en Gradio vive en memoria. Tras recrear los contenedores hay que volver a cargar el archivo antes de la demo.
+Usa como fuentes primarias los archivos adjuntos y, si están disponibles:
 
-RESULTADOS QUE PUEDES USAR (SOLO SI COINCIDEN CON LOS ARCHIVOS ADJUNTOS)
-- Dataset de recuperación: 8 fragmentos y 10 consultas, cinco ejecuciones.
-- Precision@3: baseline 0.066667; híbrida 0.233333.
-- Recall@3: baseline 0.150000; híbrida 0.650000.
-- MRR: baseline 0.150000; híbrida 0.583333.
-- nDCG@3: baseline 0.163093; híbrida 0.602130.
-- En las ejecuciones quedaron 5 fallos de recuperación y 45 resultados parciales.
-- Rendimiento (phase4_performance, 24 nov 2026, 40 ejecuciones): latencia end-to-end media 2008.870610 ms, mediana 2074.744300 ms, p95 2284.103600 ms, máximo 2708.722000 ms, throughput 0.497763 consultas/s y finalizer medio 1988.462860 ms.
-- Seguridad (simulación local): 4 casos, 3 bloqueados, 0 efectos secundarios y cadena HMAC válida con 15 registros. No equivale a pentest externo.
-- Demo local documentada: 9 eventos de traza; consulta y respuesta de demo_ep3.json. No inventes un éxito de modelo externo.
-- Health y dashboards responden localmente según el informe; eso no demuestra inferencia exitosa del proveedor.
+- `docs/pdf/EP3_ISY0101_estudiante.pdf`
+- `docs/markdown/informe_tecnico_final.md`
+- `docs/markdown/checklist_evaluacion_progreso.md`
+- `docs/markdown/guion_presentacion_ep3.md`
+- `docs/data/evaluation_dataset.json`
+- `docs/data/evidence/phase1_baseline.json`
+- `docs/data/evidence/phase2_metrics.json`
+- `docs/data/evidence/phase3_generation.json`
+- `docs/data/evidence/phase4_performance.json`
+- `docs/data/evidence/phase5_telemetry.json`
+- `docs/data/evidence/phase7_anomalies.json`
+- `docs/data/evidence/phase10_security.json`
+- `docs/data/evidence/phase11_resilience.json`
+- `docs/data/evidence/phase14_red_blue.json`
+- `docs/images/captures/streamlit_8501_ep3_2026-11-27.png`
 
-OBJETIVO DE LA PRESENTACIÓN
-Explicar el problema académico, el valor de consultar documentos propios, el flujo completo de ingesta/recuperación/respuesta, la arquitectura del agente, la evidencia de evaluación, seguridad y limitaciones. La audiencia incluye docentes, evaluadores y compañeros con distintos niveles técnicos.
+### Integridad y restricciones de la pauta
 
-ESTRUCTURA OBLIGATORIA: 10 DIAPOSITIVAS
-1. Portada: Daikoku, asistente académico documental; incluir [integrantes], [curso], [institución] y [fecha] como campos editables.
-2. Problema y propuesta: documentos dispersos, búsqueda manual, respuestas sin evidencia; mostrar el flujo documento → evidencia → respuesta.
-3. Ingesta y citación: formatos compatibles, extracción/chunking y metadata de ubicación; advertir que OCR es opcional.
-4. Arquitectura: diagrama LangGraph con router → tool layer → recuperación local/externa → memoria → observabilidad → finalizer.
-5. Recuperación y benchmark: comparar baseline/híbrido con Precision@3, Recall@3, MRR y nDCG; indicar tamaño del dataset y cinco ejecuciones.
-6. Respuesta, fuentes y memoria: ejemplo de referencia documental y trace/session IDs; explicar que cita no equivale automáticamente a fidelidad perfecta.
-7. Rendimiento y dashboard: latencia, throughput, finalizer como cuello de botella; diferenciar benchmark fechado de estado API en vivo.
-8. Proveedores y resiliencia: Ollama principal, Mistral respaldo, Wikipedia complemento, fallback prudente; mostrar el timeout Ollama y HTTP 402 Mistral como últimos resultados registrados, no como estado garantizado actual.
-9. Seguridad y límites: pruebas locales (4 casos, 3 bloqueados, cero efectos secundarios), falta de evaluación humana formal, límites de aislamiento y ausencia de certificación/pentest externo.
-10. Demo, conclusiones y próximos pasos: demo basada en archivo recién cargado, resultados y pasos pendientes; terminar con invitación a preguntas.
+1. No inventes características, métricas, resultados, citas, capturas, afiliaciones ni disponibilidad de proveedores. Si un hecho no está en las fuentes, omítelo o márcalo como pendiente.
+2. Incluye la ruta y fecha de cada resultado. Diferencia la operación actual de la evidencia histórica.
+3. El benchmark de recuperación utilizó 8 fragmentos y 10 consultas. No lo presentes como prueba de calidad universal ni como evaluación humana.
+4. Fase 4 registró 40 ejecuciones, throughput `0.497763 q/s`, latencia end-to-end media `2008.870610 ms`, p95 `2284.1036 ms` y finalizer medio `1988.462860 ms`. Usa estos valores solo si los artefactos adjuntos los confirman.
+5. La estrategia configurada es Ollama principal, Mistral como respaldo opcional y fallback local basado en evidencia. La comparación histórica de proveedores es anterior a Ollama y no demuestra el rendimiento actual de Ollama o Mistral. Una clave configurada no prueba permisos, cuota ni disponibilidad.
+6. La evidencia local es prioritaria; Wikipedia es complementaria cuando falta evidencia local pertinente.
+7. Describe Red Team–Blue Team como una simulación local controlada, no como certificación ni pentest externo.
+8. No muestres secretos, `.env`, datos personales ni contenido sensible de los logs.
+9. **No redactes conclusiones, justificaciones técnicas ni reflexiones individuales.** La pauta reserva estos apartados a los estudiantes. Incluye diapositivas con marcadores explícitos `[Completar por estudiantes]` y déjalos vacíos.
+10. Añade un espacio para que el equipo declare y cite el uso de IA de acuerdo con las instrucciones institucionales; no inventes la declaración.
 
-DISEÑO
-- Formato 16:9, editable, contraste alto, tipografía legible y diseño profesional académico.
-- Mantén una idea principal por diapositiva; evita párrafos largos y jerga sin explicar.
-- Usa diagramas sencillos, etiquetas en español, tablas compactas y gráficos con unidades.
-- Señala con fecha si una cifra es histórica; no uses un gráfico de benchmark como monitor en vivo.
-- Incluye notas del presentador por diapositiva con una versión oral resumida del guion adjunto y transición a la siguiente.
-- Añade referencias discretas en pie de página (archivo de evidencia y fecha) en cada diapositiva con datos.
-- No generes logotipos institucionales, imágenes de personas ni capturas ficticias. Reutiliza diagramas adjuntos si su contenido coincide con el código.
+### Contenido técnico comprobable
 
-ENTREGABLES
-1. Archivo PowerPoint .pptx editable.
-2. Guion oral en español organizado por diapositiva, con tiempos que no superen 7 minutos.
-3. Lista final de fuentes utilizadas y de datos no disponibles.
-4. Si el entorno puede renderizar, exporta también un PDF de revisión y verifica que las diapositivas no tengan texto cortado, errores de acentuación ni fuentes ilegibles.
+Daikoku usa LangGraph para coordinar router, capa de herramientas, recuperación local o externa, memoria, observabilidad y finalización. La búsqueda local híbrida prefiere FAISS y conserva alternativas. El sistema incluye ingesta y metadata de documentos, memoria SQLite, trazas `session_id`/`trace_id`, FastAPI/SSE, Gradio, dashboards, MCP de solo lectura y Docker Compose. Las cargas del índice de Gradio son volátiles por sesión; la API actual no acredita propiedad de sesiones para acceso multiusuario.
 
-Antes de finalizar, revisa todas las afirmaciones del deck contra los adjuntos. Si una evidencia falta o no es consistente, reemplaza la afirmación por una limitación explícita en lugar de completarla con una suposición.
-```
+La comparación de recuperación documentada muestra:
 
-## Revisión antes de entregar el PPT
+- Precision@3: `0.066667 → 0.233333`
+- Recall@3: `0.150000 → 0.650000`
+- MRR: `0.150000 → 0.583333`
+- nDCG@3: `0.163093 → 0.602130`
+- errores de recuperación registrados: `30 → 5`
+- resultados parciales registrados: `20 → 45`
 
-- Los números coinciden con `phase2_metrics.json`, `phase4_performance.json` y `phase14_red_blue.json`.
-- Las capturas no contienen `.env`, claves ni datos personales.
-- Ollama/Mistral aparecen como configurados y con resultados históricos fallidos; no como una inferencia exitosa posterior al rebuild.
-- Se muestran los límites de corpus, evaluación, aislamiento y despliegue.
-- El guion y las notas del presentador siguen la secuencia del [guion oral EP3](guion_presentacion_ep3.md).
+Aclara que estos conteos corresponden al conjunto fijo y que la subida de `partial_context` refleja cobertura incompleta en parte de las consultas.
+
+Streamlit y el dashboard HTML muestran métricas de evaluaciones guardadas y estado operativo reciente; ninguno representa métricas de generación en tiempo real.
+
+### Entregables solicitados
+
+1. Una presentación de 10 a 12 diapositivas, formato 16:9.
+2. Notas breves para explicar conceptos y cifras, sin redactar los apartados reservados al equipo.
+3. Referencias visibles o en notas con ruta del artefacto y fecha cuando estén disponibles.
+4. Una sección de preguntas previstas para la conversación de 10 minutos, como lista de temas, sin fabricar respuestas personales.
+5. Si la herramienta realmente puede exportar archivos, generar PPTX y PDF; no afirmes que se crearon si solo entregas el guion.
+
+### Orden visual sugerido
+
+1. Portada y equipo: campos institucionales para completar.
+2. Problema académico y objetivo.
+3. Flujo de uso: documentos → extracción → recuperación → respuesta con fuentes.
+4. Arquitectura del grafo y servicios.
+5. Recuperación local, metadata y rol complementario de Wikipedia.
+6. Resultados de recuperación con tamaño del dataset y límites.
+7. Diapositiva vacía para justificaciones técnicas del equipo.
+8. Rendimiento, dashboard y trazabilidad.
+9. Seguridad, riesgos y límites demostrados.
+10. Conclusión del equipo: **solo marcador vacío para completar por estudiantes**.
+11. Declaración/cita del uso de IA: **marcador vacío**.
+12. Referencias de artefactos, si se necesitan para legibilidad.
+
+### Dirección visual
+
+Estilo sobrio, accesible y académico. Usa diagramas y gráficos derivados únicamente de los archivos fuente. Prioriza la captura real adjunta; no simules capturas de la aplicación. Mantén contraste alto, texto breve y tipografía legible. Distingue claramente los resultados históricos de la salud operativa reciente.

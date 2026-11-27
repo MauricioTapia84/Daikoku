@@ -12,6 +12,8 @@ Los documentos y artefactos se agrupan por formato para facilitar su consulta. E
 - [`videos/`](videos/): videos del proyecto y presentaciones.
 - [`data/`](data/): dataset JSON y evidencia reproducible JSON/CSV.
 
+Algunos diagramas, capturas, videos y documentos corresponden a entregas o estados históricos. Verifica fecha y contenido antes de presentarlos como evidencia actual; la captura vigente de Streamlit es `images/captures/streamlit_8501_ep3_2026-11-27.png`.
+
 ## Ejecución local en Windows con Docker
 
 Desde la raíz del repositorio:
@@ -27,9 +29,9 @@ docker compose up -d --build
 docker compose ps
 ```
 
-`.env.example` configura Ollama como proveedor principal y Mistral como respaldo. Ollama puede ejecutarse desde el servicio Docker incluido; el modelo configurado debe estar descargado. Mistral requiere acceso/cuota API válidos: una clave configurada no confirma que responda. Mantén `.env` local y no agregues secretos a Git.
+`.env.example` configura Ollama como proveedor principal y Mistral como respaldo. La API comunica en `/health` el proveedor seleccionado, sin exponer claves. El estado de módulos incluye fecha: un fallo antiguo no demuestra que el proveedor siga fallando, y una clave presente tampoco prueba acceso ni cuota. Mantén `.env` local y no agregues secretos a Git.
 Los tokens API/MCP vacíos son solo para desarrollo local: configura credenciales fuertes antes de exponer servicios fuera de tu equipo.
-El dashboard Streamlit consulta `/health` para mostrar la salud de la API, la configuración no secreta y los timestamps del último resultado registrado por módulo. El dashboard HTML también consulta el estado de la API. Sus métricas de calidad y rendimiento proceden de benchmarks guardados; no son mediciones en vivo. Un proveedor configurado puede estar no disponible, y el estado de un módulo representa su último resultado, no una prueba continua.
+Streamlit y el dashboard HTML consultan `/health` y muestran estado operativo reciente junto con métricas resumidas de las últimas evaluaciones guardadas, con fechas; no son métricas en tiempo real. Ninguno presenta series históricas ni trazas acumuladas. Los informes y las trazas persistidos permanecen intactos para análisis fuera del dashboard.
 
 Servicios:
 
@@ -71,10 +73,11 @@ Después abre <http://localhost:7860>. Puedes pegar texto o adjuntar varios PDF,
 
 - [Checklist EP3](markdown/checklist_evaluacion_progreso.md)
 - [Informe técnico final](markdown/informe_tecnico_final.md)
-- [Guion oral de presentación EP3](markdown/guion_presentacion_ep3.md)
-- [Prompt maestro para generar el PowerPoint EP3](markdown/prompt_maestro_presentacion_ep3.md)
+- [Guion de presentación](markdown/guion_presentacion_ep3.md)
+- [Prompt maestro para generar la presentación EP3](markdown/prompt_maestro_presentacion_ep3.md)
 - [Benchmark de recuperación](markdown/benchmark_retrieval.md)
 - [Observabilidad](markdown/observabilidad_produccion.md)
 - [Privacidad y seguridad](markdown/politica_privacidad_seguridad.md)
 - [Evaluación humana y límites de métricas](markdown/evaluacion_humana_y_limites_metricas.md)
 - [Despliegue Docker](markdown/deploy_docker.md)
+- [Procedimiento de rotación de credenciales](markdown/rotacion_claves.md)

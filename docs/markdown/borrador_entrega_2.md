@@ -1,4 +1,6 @@
-# Borrador de entrega final - Daikoku
+# Borrador histórico de Entrega 2 — Daikoku
+
+> **Archivo conservado como antecedente.** El contenido describe una versión anterior y no debe utilizarse como descripción vigente para EP3. Contrastar el estado actual con código y evidencia en el [informe técnico EP3](informe_tecnico_final.md) y la [matriz IE1–IE9](checklist_evaluacion_progreso.md).
 
 ## 1. Resumen ejecutivo
 

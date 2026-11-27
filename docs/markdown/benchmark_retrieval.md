@@ -1,123 +1,58 @@
-# Benchmark de recuperación semántica
+# Benchmark de recuperación de Daikoku
 
-## Objetivo
+## Propósito y método
 
-Este documento define una mínima batería de validación para medir la calidad de la recuperación local del agente Daikoku. La idea es evaluar si la búsqueda retorna resultados relevantes, ordenados y útiles para cada consulta típica del sistema.
+Este benchmark evalúa la recuperación local con ground truth fijo; no mide por sí solo la calidad semántica de la respuesta generada. El dataset usado en las fases 1 y 2 contiene 8 fragmentos y 10 consultas. La evaluación híbrida se repitió cinco veces. Los resultados completos se conservan en `docs/data/evidence/phase1_baseline.json`, `phase1_baseline.csv`, `phase2_metrics.json` y `phase2_metrics.csv`.
 
-## Consultas de prueba
+La búsqueda combina similitud y coincidencia léxica, con ranking posterior. Las métricas principales son Precision@3, Recall@3, MRR y nDCG@3. El significado de cada consulta y sus fragmentos relevantes está definido en `docs/data/evaluation_dataset.json`.
 
-1. "what are neural networks"
-2. "how do machine learning models learn from data"
-3. "what is deep learning"
-4. "what is a chatbot"
-5. "why is retrieval important in ai systems"
+## Resultado baseline versus recuperación híbrida
 
-## Criterios de evaluación
+| Métrica | Fase 1: baseline | Fase 2: híbrida |
+|---|---:|---:|
+| Precision@3 | 0.066667 | 0.233333 |
+| Recall@3 | 0.150000 | 0.650000 |
+| MRR | 0.150000 | 0.583333 |
+| nDCG@3 | 0.163093 | 0.602130 |
 
-- `result_count`: cantidad de fragmentos recuperados
-- `top_score`: puntaje del mejor resultado
-- `avg_score`: promedio de relevancia
-- `relevant`: si el mejor resultado supera el umbral mínimo
-- `index_summary`: resumen del índice local
-- `backend`: backend activo utilizado por la búsqueda
-- `latency_ms`: tiempo de respuesta de la query
+En las ejecuciones registradas, los errores de recuperación pasaron de 30 a 5. Los resultados clasificados como `partial_context` pasaron de 20 a 45: aunque se recuperó más evidencia relevante, algunas consultas aún quedaron con cobertura incompleta. Son conteos de las ejecuciones incluidas, no tasas generalizables fuera de este dataset.
 
-## Métricas formales recomendadas para la siguiente etapa
+El término `consistency = 1.0` en la evaluación indica estabilidad de recuperación al repetir consultas; no es una puntuación de exactitud, fidelidad factual o calidad de generación.
 
-Para llevar el benchmark a un nivel más académico, la siguiente evolución del proyecto debería incluir:
+## Evaluación de generación y tiempo
 
-- `Precision@k`: proporción de resultados relevantes entre los `k` recuperados
-- `Recall@k`: proporción de documentos relevantes recuperados sobre el total disponible
-- `MRR` (Mean Reciprocal Rank): calidad del ordenamiento del primer resultado relevante
-- `nDCG@k`: calidad del ranking cuando hay varios resultados relevantes con diferentes niveles de importancia
-- `latencia promedio`: tiempo por query y variabilidad entre ejecuciones
+La fase 3 registró cobertura `0.683333`, soporte `0.293323`, 9 citas agregadas y 0 respuestas evasivas. Son medidas automáticas del conjunto de evaluación; hace falta revisión humana para validar atribución, completitud y significado.
 
-## Reglas sugeridas
+La fase 4 midió 40 ejecuciones y 8 consultas: latencia de recuperación media `0.110645 ms`, latencia end-to-end media `2008.870610 ms`, mediana `2074.7443 ms`, p95 `2284.1036 ms`, máximo `2708.722 ms` y throughput `0.497763 q/s`. El finalizer promedió `1988.462860 ms`. Estas cifras corresponden al entorno y configuración guardados en `phase4_performance.json`; no representan un SLA ni comparan proveedores LLM actuales.
 
-- para cada consulta, evaluar `top_k=3`
-- usar `min_score=0.0` como base de comparación
-- registrar si el resultado principal es compatible con la intención de la consulta
-- anotar si falta contexto o si la consulta es demasiado general
-- documentar el backend activo para cada prueba para comparar calidad y rapidez entre implementaciones
+## Chunking
 
-## Validación de latencia y comparabilidad por backend
+El artefacto `phase8_chunk_benchmark.json` registra estas variantes sobre el corpus usado:
 
-La evaluación del backend vectorial se realiza con la función `VectorStore.compare_backends(...)`, que ejecuta la misma batería de queries sobre cada backend disponible y devuelve, por backend:
+| Tamaño/overlap | Fragmentos | Precision@3 | Recall@3 | Latencia media (ms) |
+|---|---:|---:|---:|---:|
+| 180/20 | 11 | 0.066667 | 0.200000 | 0.192070 |
+| 300/40 | 8 | 0.000000 | 0.000000 | 0.206350 |
+| 500/80 | 8 | 0.000000 | 0.000000 | 0.207270 |
 
-- `backend`: nombre del backend evaluado
-- `avg_latency_ms`: latencia promedio por query
-- `avg_top_score`: score medio del mejor resultado
-- `result_count`: cantidad total de resultados recuperados
-- `evaluations`: detalle por consulta, incluyendo `latency_ms`, `top_score` y `relevant`
+La variante 180/20 fue la mejor dentro de esa ejecución. No debe interpretarse como tamaño óptimo para otros corpus: revisar el dataset, los fragmentos recuperados y las métricas después de cualquier cambio.
 
-Esto permite comprobar dos aspectos clave del 11.1:
+## Ejecución reproducible
 
-1. Medir latencia de indexación y query por backend: el benchmark registra la latencia de cada query y luego promedia la respuesta por backend.
-2. Validar comparabilidad entre backends: usando la misma query sobre cada backend, se compara si el ranking y la relevancia del mejor resultado permanecen coherentes.
-
-En la práctica, la comparación se utiliza para asegurar que FAISS, Chroma y el fallback in-memory no solo sean funcionales, sino también comparables en términos de calidad y velocidad.
-
-## Comparación por `top_k` y tamaño de chunk
-
-Para el nivel 11.2, la evaluación también incluye dos comparaciones formales:
-
-- `VectorStore.compare_top_k(...)`: recorre distintos valores de `top_k` y mide la variación en calidad y latencia de la recuperación.
-- `VectorStore.compare_chunk_sizes(...)`: reconstruye la misma base documental con distintos tamaños de chunk y compara cómo cambia la relevancia del ranking.
-
-Esto permite responder dos preguntas clave:
-
-- ¿Qué tan sensible es la recuperación a la cantidad de documentos devueltos?
-- ¿Qué tamaño de chunk mejora mejor la relación entre precisión y contexto útil?
-
-## Resultado esperado
-
-Se espera que:
-
-- consultas específicas devuelvan al menos un resultado relevante
-- consultas vagas no generen falsa confianza
-- el top result tenga un score razonable y consistente
-- el índice local mantenga metadata útil para cada fragmento
-
-## Evaluación con ground truth
-
-`tools/run_phase2_evaluation.py` compara los fragmentos recuperados con `docs/data/evaluation_dataset.json`.
-La búsqueda híbrida combina coincidencia léxica y similitud semántica, normaliza términos frecuentes en
-español y no agrega puntaje solo por tener metadata de fuente. Cuando no está activo el modelo semántico
-multilingüe, un candidato necesita coincidencia léxica para evitar falsos positivos del embedding local
-basado en conceptos.
-
-La clasificación de errores usa los fragmentos relevantes esperados, no `precision@3`:
-
-- `retrieval_miss`: no se recuperó ningún fragmento esperado.
-- `partial_context`: se recuperó solo parte de la evidencia esperada.
-- `unjudged_context`: se recuperó toda la evidencia esperada junto con fragmentos que el dataset no califica.
-- `no_evidence`: la consulta no tiene evidencia esperada y no produjo resultados.
-- `false_positive_context`: la consulta no tiene evidencia esperada, pero sí produjo resultados.
-- `none`: se recuperó toda la evidencia esperada.
-
-Así, recuperar toda la evidencia disponible no se clasifica como contexto parcial solo porque el ranking
-devuelva menos de tres fragmentos relevantes.
-
-## Uso desde código
-
-```python
-from src.agente import DaikokuAgent
-
-agent = DaikokuAgent()
-agent.add_documents([
-    "Neural networks learn patterns from data using layers and weights.",
-    "Machine learning is a field focused on learning from examples.",
-    "Deep learning uses layered neural networks to model complex patterns.",
-])
-
-benchmark = agent.benchmark_retrieval([
-    "what are neural networks",
-    "how do machine learning models learn from data",
-    "what is deep learning",
-], top_k=3, min_score=0.0)
-print(benchmark)
+```powershell
+python tools/run_phase1_baseline.py
+python tools/run_phase2_evaluation.py
+python tools/run_phase4_evaluation.py
+python tools/run_phase8_chunk_benchmark.py
 ```
 
-## Observación
+Antes de comparar resultados, registrar commit, fecha, corpus, backend, configuración y entorno. Los runners escriben evidencia en `docs/data/evidence/`; preservar archivos históricos y generar nuevos artefactos para cada ejecución.
 
-Este benchmark es una capa mínima de evaluación de calidad, útil para hacer el proyecto más formal y más comparable con un estándar académico de recuperación semántica.
+## Límites
+
+- El corpus es pequeño y fijo; la validez depende del ground truth y de la unidad chunk.
+- Precision/Recall/MRR/nDCG evalúan recuperación, no veracidad o utilidad pedagógica de la respuesta.
+- La cobertura y el soporte automáticos pueden no detectar contradicciones ni errores de significado.
+- Los datos de rendimiento dependen de la máquina y no son comparables con generaciones actuales de Ollama/Mistral sin repetir el protocolo.
+- Una clave o URL configurada no confirma que el servicio remoto/local esté disponible.
+- No hay resultados de evaluación humana documentados; revisar respuestas y citas con evaluadores antes de afirmar calidad factual.

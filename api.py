@@ -69,6 +69,7 @@ class SessionExportResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     vector_backend: str
+    llm_provider: str
     mistral_configured: bool
     ollama_configured: bool
     ollama_model: str
@@ -148,6 +149,7 @@ def health():
     return HealthResponse(
         status=snapshot["status"],
         vector_backend=snapshot["vector_backend"] or "none",
+        llm_provider=snapshot["llm_provider"],
         mistral_configured=snapshot["mistral_configured"],
         ollama_configured=snapshot["ollama_configured"],
         ollama_model=snapshot["ollama_model"],

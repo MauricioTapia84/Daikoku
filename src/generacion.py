@@ -52,6 +52,10 @@ def _get_ollama_model() -> str:
     return _read_env_value("OLLAMA_MODEL") or _OLLAMA_DEFAULT_MODEL
 
 
+def _get_ollama_translation_model() -> str:
+    return _read_env_value("OLLAMA_TRANSLATION_MODEL") or "translategemma:4b"
+
+
 def get_llm_provider_status() -> dict:
     provider = get_llm_provider()
     return {
@@ -96,6 +100,17 @@ def _get_ollama_timeout_ms() -> int:
     return timeout_ms
 
 
+def _get_ollama_translation_timeout_ms() -> int:
+    raw_value = _read_env_value("OLLAMA_TRANSLATION_TIMEOUT_MS") or "300000"
+    try:
+        timeout_ms = int(raw_value)
+    except ValueError as exc:
+        raise ValueError("OLLAMA_TRANSLATION_TIMEOUT_MS debe ser un entero entre 1000 y 300000.") from exc
+    if not 1000 <= timeout_ms <= 300000:
+        raise ValueError("OLLAMA_TRANSLATION_TIMEOUT_MS debe estar entre 1000 y 300000.")
+    return timeout_ms
+
+
 def _provider_error_details(provider: str, exc: Exception) -> tuple[str, str]:
     response = getattr(exc, "response", None)
     status_code = getattr(exc, "status_code", None) or getattr(response, "status_code", None)
@@ -119,7 +134,10 @@ def _provider_error_details(provider: str, exc: Exception) -> tuple[str, str]:
         error_type = type(exc).__name__
 
     hints = {
-        ("ollama", "ModelNotFound"): "descarga el modelo configurado con «ollama pull» y revisa OLLAMA_MODEL",
+        ("ollama", "ModelNotFound"): (
+            "descarga el modelo configurado con «ollama pull» y revisa OLLAMA_MODEL "
+            "u OLLAMA_TRANSLATION_MODEL"
+        ),
         ("ollama", "ProviderTimeout"): "aumenta OLLAMA_TIMEOUT_MS o selecciona un modelo más pequeño",
         ("ollama", "ProviderUnavailable"): "inicia Ollama y verifica OLLAMA_BASE_URL",
         ("mistral", "AuthenticationFailed"): "verifica la clave y la organización de Mistral",
@@ -132,7 +150,9 @@ def _provider_error_details(provider: str, exc: Exception) -> tuple[str, str]:
 
 _STOPWORDS = {
     "que", "qué", "son", "es", "las", "los", "una", "uno", "unos", "unas", "de",
-    "del", "la", "el", "en", "por", "para", "con", "como", "sobre", "explica",
+    "del", "la", "el", "en", "por", "para", "con", "como", "cómo", "sobre", "explica",
+    "cuál", "cuáles", "quién", "quiénes", "dónde", "cuándo", "hace", "hacen", "hizo",
+    "sirve", "sirven", "funciona", "funcionan",
     "explain", "what", "are", "the", "is", "a", "an", "of", "for", "how", "does",
 }
 _TERM_ALIASES = {
@@ -203,12 +223,15 @@ def _local_grounded_fallback(question: str, context_parts: list[str]) -> str:
 
 def _select_local_evidence(question: str, context_parts: list[str]) -> str | None:
     query_terms = _content_terms(question)
-    sentences = [
-        sentence.strip()
+    sentences_by_context = [
+        [
+            sentence.strip()
+            for sentence in re.split(r"(?<=[.!?])\s+|\n+", part)
+            if sentence.strip()
+        ]
         for part in context_parts
-        for sentence in re.split(r"(?<=[.!?])\s+|\n+", part)
-        if sentence.strip()
     ]
+    sentences = [sentence for group in sentences_by_context for sentence in group]
     ranked = sorted(
         (
             (len(query_terms & _content_terms(sentence)), sentence)
@@ -222,7 +245,16 @@ def _select_local_evidence(question: str, context_parts: list[str]) -> str | Non
         return None
 
     related = [sentence for score, sentence in ranked if score and score >= ranked[0][0]][:2]
-    return " ".join(related)
+    if len(related) == 1:
+        for group in sentences_by_context:
+            if related[0] not in group:
+                continue
+            position = group.index(related[0])
+            neighbor = position + 1 if position + 1 < len(group) else position - 1
+            if neighbor >= 0:
+                related.append(group[neighbor])
+            break
+    return "\n\n".join(related)
 
 
 def _request_with_providers(
@@ -230,6 +262,7 @@ def _request_with_providers(
     provider: str,
     progress_callback: Callable[[str], None] | None = None,
     status_callback: Callable[[dict], None] | None = None,
+    translation: bool = False,
 ) -> str | None:
     max_output_tokens = _get_max_output_tokens()
     provider_order = [provider] + [name for name in ("ollama", "mistral") if name != provider]
@@ -245,7 +278,7 @@ def _request_with_providers(
 
         try:
             if current_provider == "ollama":
-                model = _get_ollama_model()
+                model = _get_ollama_translation_model() if translation else _get_ollama_model()
                 response = requests.post(
                     f"{_get_ollama_base_url()}/api/chat",
                     json={
@@ -254,7 +287,11 @@ def _request_with_providers(
                         "stream": False,
                         "options": {"num_predict": max_output_tokens},
                     },
-                    timeout=_get_ollama_timeout_ms() / 1000,
+                    timeout=(
+                        _get_ollama_translation_timeout_ms()
+                        if translation
+                        else _get_ollama_timeout_ms()
+                    ) / 1000,
                 )
                 response.raise_for_status()
                 payload = response.json()
@@ -372,19 +409,23 @@ def generate_answer(
             progress_callback("Traduciendo al español el fragmento recuperado...")
         if status_callback:
             status_callback({"module": "translation", "status": "started"})
+        translation_evidence = "\n\n".join(
+            part.strip() for part in context_parts if part.strip()
+        )
         translated = translate_to_spanish(
-            local_evidence or "",
+            translation_evidence or local_evidence or "",
             lambda prompt: _request_with_providers(
                 prompt,
                 provider,
                 progress_callback=progress_callback,
                 status_callback=status_callback,
+                translation=True,
             ),
         )
         if translated and not _is_english(translated):
             if status_callback:
                 status_callback({"module": "translation", "status": "ok"})
-            return f"Traducción fiel al español de la evidencia recuperada: «{translated}»"
+            return translated
         if status_callback:
             status_callback({
                 "module": "translation",

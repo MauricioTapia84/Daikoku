@@ -1,4 +1,6 @@
-# Prompt final para presentación del video de Daikoku
+# Prompt histórico para presentación/video de Daikoku
+
+> **Material de referencia anterior a la alineación EP3.** Mantiene duración, afirmaciones y enfoque de una versión previa; no describe necesariamente el estado actual y no debe usarse como guion final. Para la entrega actual, consultar [guion_presentacion_ep3.md](guion_presentacion_ep3.md) y [prompt_maestro_presentacion_ep3.md](prompt_maestro_presentacion_ep3.md), que reservan conclusiones y justificaciones a los estudiantes según la pauta.
 
 Eres un experto en presentaciones técnicas y storytelling para proyectos de IA. Tu tarea es preparar un material profesional para presentar Daikoku a una audiencia mixta: profesores, evaluadores y compañeros con distinto nivel técnico.
 
