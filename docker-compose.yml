@@ -9,6 +9,8 @@ services:
       - .env
     environment:
       OLLAMA_BASE_URL: http://ollama:11434
+      DAIKOKU_ENABLE_OCR: "true"
+      DAIKOKU_OCR_LANG: "spa+eng"
     volumes:
       - daikoku_sessions:/app/data/sessions
       - daikoku_traces:/app/data/traces
@@ -71,6 +73,8 @@ services:
       - .env
     environment:
       OLLAMA_BASE_URL: http://ollama:11434
+      DAIKOKU_ENABLE_OCR: "true"
+      DAIKOKU_OCR_LANG: "spa+eng"
     volumes:
       - daikoku_sessions:/app/data/sessions
       - daikoku_traces:/app/data/traces
@@ -98,6 +102,8 @@ services:
       - .env
     environment:
       OLLAMA_BASE_URL: http://ollama:11434
+      DAIKOKU_ENABLE_OCR: "true"
+      DAIKOKU_OCR_LANG: "spa+eng"
     volumes:
       - daikoku_sessions:/app/data/sessions
       - daikoku_traces:/app/data/traces
